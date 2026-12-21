@@ -83,6 +83,21 @@ public sealed class ExposureAndOutboxTests(ApiFixture fixture)
     }
 
     [Fact]
+    public void MoneyConverter_GetRate_Uses_CaseInsensitive_Lookup_Without_Copying_Rates()
+    {
+        var options = new ExchangeRateOptions
+        {
+            Rates = new Dictionary<string, decimal> { ["sGd"] = 0.3106m }
+        };
+
+        Assert.Equal(0.3106m, MoneyConverter.GetRate("  SGD  ", options));
+        Assert.Throws<InvalidOperationException>(() => MoneyConverter.GetRate("USD", options));
+
+        options.Rates["sGd"] = 0m;
+        Assert.Throws<InvalidOperationException>(() => MoneyConverter.GetRate("SGD", options));
+    }
+
+    [Fact]
     public async Task ExposureProcessor_Calculates_Exposure_In_Myr_And_Ignores_Duplicate_Event()
     {
         var claimId = Guid.NewGuid();

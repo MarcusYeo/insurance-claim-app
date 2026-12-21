@@ -2,7 +2,7 @@
 
 **Date:** 22 December 2026  
 **Scope:** Seven-sprint business testing programme over the existing MVP  
-**Overall result:** **PASS** — 101/101 automated test cases passed, 0 failed, Angular production build succeeded, browser-driven E2E passed, and live Kafka outbox → Exposure Worker projection verified.
+**Overall result:** **PASS** — 106/106 automated test cases passed, 0 failed, Angular production build succeeded, browser-driven E2E passed, and live Kafka outbox → Exposure Worker projection verified.
 
 ---
 
@@ -14,7 +14,7 @@ The existing Chubb APAC claims MVP was tested against its implemented business r
 |---|---|
 | Existing xUnit v3 baseline | 47/47 passed |
 | New sprint regression tests | 54 added (Sprints 1–6) |
-| Final xUnit v3 suite | **101/101 passed, 0 failed, 0 skipped** |
+| Final xUnit v3 suite | **106/106 passed, 0 failed, 0 skipped** |
 | Angular production build | **Passed**, output `frontend/dist/frontend`, no warnings |
 | Browser portal walkthrough (all 3 portals) | **Passed**, 0 console/page errors, officer has no exposure link |
 | Browser-driven E2E (submit → settle → payment → projection) | **Passed** |
@@ -79,7 +79,7 @@ No existing validation or authorization check was relaxed to make tests pass. HT
 ### Sprint 1 — Claims lifecycle and edge cases (10 tests)
 
 - Unassigned `NEW` claims cannot be assessed, approved, rejected, settled, sent for information or paid.
-- Approval requires a completed assessment with a valid recommended amount.
+- Approval requires a claim in `UNDER_ASSESSMENT`, `ASSESSED` or `PENDING_APPROVAL` plus a positive assessment recommendation; officer approvals cannot exceed that recommendation, and manager overrides are justified and audited (A-05 resolved in §11).
 - Information-request response loop, timeline update, and rejection of duplicate responses.
 - Terminal `REJECTED` claims block all further workflow operations.
 - Terminal `SETTLED` claims block further transitions and payments.
@@ -92,7 +92,7 @@ No existing validation or authorization check was relaxed to make tests pass. HT
 ### Sprint 2 — Financial integrity and reconciliation (9 tests)
 
 - Reserve alignment and lock after approval/payment.
-- Approval defaults to the latest assessment recommendation; manager override bounded by claimed amount.
+- Approval defaults to the latest assessment recommendation; explicit amounts are constrained by the recommendation for officers, by justification and the manager MYR ceiling for managers, and always by the claimed amount.
 - Rejection of amounts with more than two decimal places across submission, assessment, reserve, approval and payment.
 - Payment amount boundaries (zero, negative, over-outstanding) and global uniqueness of payment references.
 - SGD claim FX conversion reconciled across claim DTO, projection, dashboard and market summary.
@@ -182,15 +182,15 @@ No existing validation or authorization check was relaxed to make tests pass. HT
 | `AuthAndRoleTests.cs` | 15 | Authentication and role permissions (baseline) |
 | `ClaimSubmissionTests.cs` | 8 | Claim submission validation (baseline) |
 | `ClaimWorkflowTests.cs` | 5 | Core workflow transitions (baseline) |
-| `ExposureAndOutboxTests.cs` | 6 | Outbox and exposure projection (baseline) |
-| `Sprint1LifecycleTests.cs` | 10 | Lifecycle edge cases |
+| `ExposureAndOutboxTests.cs` | 7 | Outbox, exposure projection and FX lookup (baseline + post-report) |
+| `Sprint1LifecycleTests.cs` | 14 | Lifecycle edge cases and approval authority |
 | `Sprint2FinancialTests.cs` | 9 | Financial integrity |
 | `Sprint3AuthorizationTests.cs` | 10 | Authorization and delegated authority |
 | `Sprint4ReliabilityTests.cs` | 8 | Outbox/Kafka/worker reliability |
 | `Sprint5DocumentTests.cs` | 7 | Documents and customer experience |
 | `Sprint6ResilienceTests.cs` | 10 | Concurrency and resilience |
 
-The suite contains 88 test methods (some parameterised), executing **101 test cases** in total. Coverage is requirement- and scenario-based; line/branch coverage instrumentation was not part of the test project configuration, so no percentage is claimed.
+The suite contains 92 test methods (some parameterised), executing **106 test cases** in total. Coverage is requirement- and scenario-based; line/branch coverage instrumentation was not part of the test project configuration, so no percentage is claimed.
 
 Functional coverage:
 
@@ -214,7 +214,7 @@ These behaviours are implemented consistently and covered by tests, but should b
 | A-02 | Duplicate identical submissions | Two identical submissions create two distinct claims | Confirm whether duplicate detection or idempotency key is required |
 | A-03 | Policy excess / deductible | Stored and exposed on the policy/claim, but not automatically deducted from settlement | Confirm deduction formula, currency handling and whether excess reduces payable amount |
 | A-04 | Officer queue `status` filter | Queue endpoint does not consume a `status` parameter; unsupported query parameters are ignored | Confirm whether queue filtering by status is required or query parameters should be rejected |
-| A-05 | Approval amount default | Approval defaults to the latest assessment recommendation; managers may override up to claimed amount | Confirm override permissions and whether override requires a reason |
+| A-05 | Assessment recommendation vs approval amount | **Resolved in §11.** A positive recommendation is required; officers cannot exceed it; managers may override with justification within `Authorization:ManagerApprovalLimitMyr`, and overrides are audited | Business decision received and implemented; no further confirmation required |
 | A-06 | Manager payment recording | Managers can perform workflow actions but cannot record payments | Confirm whether managers should be allowed to record payments |
 | A-07 | Final payment sequencing | `PaymentMade` (PAID, vN) and `ClaimSettled` (SETTLED, vN+1) are emitted in one transaction | Confirm downstream consumers accept two events per final payment |
 | A-08 | Full vs partial settlement | Partial payments keep the claim open; full payment auto-settles | Confirm whether partial settlement or manual closure is required |
@@ -234,14 +234,15 @@ These behaviours are implemented consistently and covered by tests, but should b
 | No external payment gateway or email integration | Payment/notification steps are internal records only | Out of MVP scope; integrate and test with providers when added |
 | Document storage is local filesystem without malware scanning | Uploaded files are not virus-scanned | Add object storage and scanning for production |
 | Local dev secrets and credentials in configuration | Not suitable for production | Replace with secret manager and production identity provider |
+| Assessment recommendation override control | Approval above the recommendation could bypass the adjuster's assessment | Resolved by the A-05 implementation: officer cap, manager justification, manager MYR ceiling and audit trail, all covered by four new regression tests |
 
-No open critical or high-severity defects remain from the tested scope.
+No open critical or high-severity defects remain from the tested scope. A-05 was initially a documentation/rule ambiguity; it was resolved by the post-report change in §11.
 
 ---
 
 ## 9. Recommendations
 
-1. **Confirm the business ambiguities in Section 7**, especially policy validity (A-01), duplicate submissions (A-02), policy excess deduction (A-03), and manager payment rights (A-06).
+1. **Confirm the remaining business ambiguities in Section 7**, especially policy validity (A-01), duplicate submissions (A-02), policy excess deduction (A-03), and manager payment rights (A-06). A-05 is resolved.
 2. **Add a dead-letter topic and alerting** for invalid Kafka events rather than only logging and discarding them.
 3. **Integrate the xUnit suite, Angular production build and Playwright E2E scripts into CI** with a seeded PostgreSQL/Kafka environment.
 4. **Add coverage instrumentation** and set a minimum coverage threshold for financial and authorization code.
@@ -253,4 +254,41 @@ No open critical or high-severity defects remain from the tested scope.
 
 ## 10. Acceptance Conclusion
 
-The MVP is **functionally correct, financially consistent, role-secure and reliable for realistic claims operations within the tested scope**. The complete automated suite passes (101/101), the Angular production build is clean, all three portals were exercised in a real browser with zero errors, and the live Kafka outbox → Exposure Worker → projection path was verified end to end. Remaining items are business-rule confirmations and production-hardening recommendations, not blocking defects.
+The MVP is **functionally correct, financially consistent, role-secure and reliable for realistic claims operations within the tested scope**. The complete automated suite passes (106/106), the Angular production build is clean, all three portals were exercised in a real browser with zero errors, and the live Kafka outbox → Exposure Worker → projection path was verified end to end. Remaining items are the other business-rule confirmations in Section 7 and production-hardening recommendations, not blocking defects. A-05 was resolved after the original review by the change recorded in §11.
+
+---
+
+## 11. Post-Report Change Log (22 December 2026)
+
+Two findings raised after the original report were addressed.
+
+### 11.1 MoneyConverter allocation
+
+- `MoneyConverter.GetRate` previously copied `options.Rates` into a new case-insensitive `Dictionary` on every call.
+- It now performs a case-insensitive lookup directly over the configured entries using `ReadOnlySpan<char>` comparisons, with no per-call dictionary allocation.
+- Added `MoneyConverter_GetRate_Uses_CaseInsensitive_Lookup_Without_Copying_Rates` to `ExposureAndOutboxTests.cs`, covering mixed-case input, whitespace, an unknown currency and a non-positive rate.
+
+### 11.2 Approval authority (A-05 resolved)
+
+The business decision received was: officers must follow the assessment recommendation; managers may override with valid justification up to a predefined maximum; all overrides must be audited; amounts above the manager limit must be blocked.
+
+Implemented behaviour:
+
+| Rule | Implementation |
+|---|---|
+| A positive assessment recommendation is required | `ApproveClaimAsync` rejects approval with `400` when no positive recommendation exists |
+| Officer cannot exceed recommendation | `403` when `approvedAmount > recommendation` |
+| Officer MYR authority still applies | `403` when converted amount exceeds `ClaimsOfficer.ApprovalLimitMyr` |
+| Manager override | Permitted only when `approvedAmount > recommendation` **and** `notes` is non-empty; otherwise `400` |
+| Manager ceiling | `403` when converted amount exceeds `Authorization:ManagerApprovalLimitMyr` (default `1,000,000.00` MYR) |
+| Audit trail | Override assessment note and claim activity record the recommendation, approved amount and justification |
+| No schema change | The existing `claim_assessments.AssessmentNotes` and `claim_activities.Notes` columns carry the audit detail |
+
+Four new regression tests were added to `Sprint1LifecycleTests.cs`:
+
+- `Approval_Requires_Positive_Assessment_Recommendation`
+- `Officer_Cannot_Approve_Above_Assessment_Recommendation`
+- `Manager_Override_Requires_Justification_And_Is_Audited`
+- `Manager_Approval_Is_Blocked_Above_Configured_Myr_Limit`
+
+Final verification after these changes: **106/106 xUnit v3 tests passed, 0 failed**.

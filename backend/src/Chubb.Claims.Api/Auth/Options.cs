@@ -36,3 +36,11 @@ public sealed class StorageOptions
     public string RootPath { get; set; } = "App_Data/uploads";
     public long MaxFileSizeBytes { get; set; } = 10 * 1024 * 1024;
 }
+
+public sealed class AuthorizationOptions
+{
+    public const string SectionName = "Authorization";
+
+    /// <summary>Absolute MYR ceiling for manager approvals, including overrides.</summary>
+    public decimal ManagerApprovalLimitMyr { get; set; } = 1_000_000m;
+}

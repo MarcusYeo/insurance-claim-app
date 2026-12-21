@@ -19,14 +19,23 @@ public static class MoneyConverter
             throw new InvalidOperationException("Currency is required.");
         }
 
-        var code = currency.Trim().ToUpperInvariant();
-        var rates = new Dictionary<string, decimal>(options.Rates, StringComparer.OrdinalIgnoreCase);
-        if (!rates.TryGetValue(code, out var rate) || rate <= 0)
+        var code = currency.AsSpan().Trim();
+        foreach (var rate in options.Rates)
         {
-            throw new InvalidOperationException($"No exchange rate is configured for currency '{currency}'.");
+            if (!rate.Key.AsSpan().Equals(code, StringComparison.OrdinalIgnoreCase))
+            {
+                continue;
+            }
+
+            if (rate.Value <= 0)
+            {
+                break;
+            }
+
+            return rate.Value;
         }
 
-        return rate;
+        throw new InvalidOperationException($"No exchange rate is configured for currency '{currency}'.");
     }
 
     public static decimal ToReporting(decimal amount, string currency, ExchangeRateOptions options)

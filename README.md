@@ -373,7 +373,7 @@ cd backend
 dotnet test Chubb.Claims.sln
 ```
 
-Verified result: **101 passed, 0 failed** (47 baseline + 54 business-testing sprint regression tests). The full sprint scenarios, defects, fixes, ambiguities and risks are documented in [`docs/BUSINESS_TESTING_REPORT.md`](docs/BUSINESS_TESTING_REPORT.md).
+Verified result: **106 passed, 0 failed** (47 baseline + 54 business-testing sprint regression tests + 1 MoneyConverter regression + 4 approval-authority regressions). The full sprint scenarios, defects, fixes, ambiguities and risks are documented in [`docs/BUSINESS_TESTING_REPORT.md`](docs/BUSINESS_TESTING_REPORT.md).
 
 Coverage includes:
 
@@ -401,6 +401,7 @@ Coverage includes:
 | Kafka | `localhost:9092`, topic `claim-events` | API + Worker appsettings |
 | Outbox | enabled, poll 1000 ms, batch 25, max retry delay 30 s | API appsettings |
 | Uploads | `App_Data/uploads`, max 10 MB | API appsettings (`Storage`) |
+| Manager approval ceiling | `1,000,000.00` MYR; overrides require justification | API appsettings (`Authorization`) |
 | CORS | `http://localhost:4200`, `http://127.0.0.1:4200` | API appsettings |
 | Reporting currency / rates | MYR + six APAC currencies | API + Worker appsettings |
 | Angular API base | `http://localhost:5080/api/v1` | `frontend/src/app/core/api.config.ts` |

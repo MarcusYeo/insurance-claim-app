@@ -116,6 +116,105 @@ public sealed class Sprint1LifecycleTests(ApiFixture fixture)
     }
 
     [Fact]
+    public async Task Approval_Requires_Positive_Assessment_Recommendation()
+    {
+        using var customer = await TestHelpers.CustomerClientAsync(fixture);
+        using var officer = await TestHelpers.OfficerClientAsync(fixture);
+        var policy = await TestHelpers.ActivePolicyAsync(customer, "MOTOR");
+        var claim = await TestHelpers.SubmitClaimAsync(customer, policy, 9_000m,
+            "Approval must fail when assessment has no positive recommendation.");
+        await TestSupport.PickupAsync(officer, claim.Id);
+        await TestSupport.AssessAsync(officer, claim.Id,
+            "Assessment completed without a recommended settlement amount.", null);
+
+        var approval = await officer.PostAsJsonAsync($"/api/v1/claims/{claim.Id}/approve", new { approvedAmount = 9_000m });
+        Assert.Equal(HttpStatusCode.BadRequest, approval.StatusCode);
+        Assert.Contains("positive assessment recommendation", await TestHelpers.ProblemDetailAsync(approval));
+
+        var detail = await TestHelpers.GetStaffClaimAsync(officer, claim.Id);
+        Assert.Equal("UNDER_ASSESSMENT", detail.Status);
+        Assert.Equal(0m, detail.ApprovedAmount);
+        Assert.Empty(detail.Payments);
+    }
+
+    [Fact]
+    public async Task Officer_Cannot_Approve_Above_Assessment_Recommendation()
+    {
+        using var customer = await TestHelpers.CustomerClientAsync(fixture);
+        using var officer = await TestHelpers.OfficerClientAsync(fixture);
+        var policy = await TestHelpers.ActivePolicyAsync(customer, "MOTOR");
+        var claim = await TestHelpers.SubmitClaimAsync(customer, policy, 20_000m,
+            "Officer approval must stay within the assessment recommendation.");
+        await TestSupport.PickupAsync(officer, claim.Id);
+        await TestSupport.AssessAsync(officer, claim.Id,
+            "Repair estimate supports a 1000 MYR recommendation.", 1_000m, submitForApproval: true);
+
+        var bypass = await officer.PostAsJsonAsync($"/api/v1/claims/{claim.Id}/approve", new { approvedAmount = 20_000m });
+        Assert.Equal(HttpStatusCode.Forbidden, bypass.StatusCode);
+        Assert.Contains("assessment recommendation", await TestHelpers.ProblemDetailAsync(bypass));
+
+        var approved = await TestSupport.ApproveAsync(officer, claim.Id, 1_000m);
+        Assert.Equal("APPROVED", approved.Status);
+        Assert.Equal(1_000m, approved.ApprovedAmount);
+        Assert.Equal(1_000m, approved.EstimatedReserve);
+    }
+
+    [Fact]
+    public async Task Manager_Override_Requires_Justification_And_Is_Audited()
+    {
+        using var customer = await TestHelpers.CustomerClientAsync(fixture);
+        using var officer = await TestHelpers.OfficerClientAsync(fixture);
+        using var manager = await TestHelpers.ManagerClientAsync(fixture);
+        var policy = await TestHelpers.ActivePolicyAsync(customer, "MOTOR");
+        var claim = await TestHelpers.SubmitClaimAsync(customer, policy, 9_000m,
+            "Manager may override the assessment recommendation with justification.");
+        await TestSupport.PickupAsync(officer, claim.Id);
+        await TestSupport.AssessAsync(manager, claim.Id,
+            "Initial assessment recommends 1000 MYR.", 1_000m, submitForApproval: true);
+
+        var withoutJustification = await manager.PostAsJsonAsync(
+            $"/api/v1/claims/{claim.Id}/approve", new { approvedAmount = 9_000m });
+        Assert.Equal(HttpStatusCode.BadRequest, withoutJustification.StatusCode);
+        Assert.Contains("justification", await TestHelpers.ProblemDetailAsync(withoutJustification));
+
+        var approved = await TestSupport.ApproveAsync(manager, claim.Id, 9_000m,
+            "Manager reviewed additional repair evidence and approves the full claimed amount.");
+        Assert.Equal("APPROVED", approved.Status);
+        Assert.Equal(9_000m, approved.ApprovedAmount);
+
+        var audit = approved.Assessments.First(a => a.Decision == "Approved");
+        Assert.Contains("Override above recommendation", audit.AssessmentNotes);
+        Assert.Contains("additional repair evidence", audit.AssessmentNotes);
+        Assert.Contains("additional repair evidence", approved.Activities.First(a => a.Action == "Claim approved").Notes ?? string.Empty);
+    }
+
+    [Fact]
+    public async Task Manager_Approval_Is_Blocked_Above_Configured_Myr_Limit()
+    {
+        using var customer = await TestHelpers.ClientAsync(fixture, "putri.santoso@example.com", TestHelpers.CustomerPassword);
+        using var officer = await TestHelpers.OfficerClientAsync(fixture);
+        using var manager = await TestHelpers.ManagerClientAsync(fixture);
+        var policy = await TestHelpers.ActivePolicyAsync(customer, "PROPERTY");
+        var claim = await TestHelpers.SubmitClaimAsync(customer, policy, 4_500_000_000m,
+            "Manager approval above the configured MYR ceiling must be blocked.");
+        await TestSupport.PickupAsync(officer, claim.Id);
+        await TestSupport.AssessAsync(manager, claim.Id,
+            "Large property loss exceeds the manager approval ceiling.", 4_500_000_000m, submitForApproval: true);
+
+        var approval = await manager.PostAsJsonAsync($"/api/v1/claims/{claim.Id}/approve", new
+        {
+            approvedAmount = 4_500_000_000m,
+            notes = "Documented manager justification for a large exposure."
+        });
+        Assert.Equal(HttpStatusCode.Forbidden, approval.StatusCode);
+        Assert.Contains("manager approval limit", await TestHelpers.ProblemDetailAsync(approval));
+
+        var detail = await TestHelpers.GetStaffClaimAsync(manager, claim.Id);
+        Assert.Equal("PENDING_APPROVAL", detail.Status);
+        Assert.Equal(0m, detail.ApprovedAmount);
+    }
+
+    [Fact]
     public async Task Information_Request_Loop_Validates_Input_Blocks_Assessment_And_Resumes_After_Customer_Response()
     {
         using var customer = await TestHelpers.CustomerClientAsync(fixture);

@@ -13,6 +13,7 @@ public sealed class ClaimService(
     ClaimsDbContext db,
     IOptions<ExchangeRateOptions> exchangeRates,
     IOptions<StorageOptions> storageOptions,
+    IOptions<AuthorizationOptions> authorizationOptions,
     IHostEnvironment environment,
     TimeProvider timeProvider)
 {
@@ -23,6 +24,7 @@ public sealed class ClaimService(
 
     private readonly ExchangeRateOptions _fx = exchangeRates.Value;
     private readonly StorageOptions _storage = storageOptions.Value;
+    private readonly AuthorizationOptions _authorization = authorizationOptions.Value;
 
     private DateTimeOffset Now => timeProvider.GetUtcNow();
     private DateOnly Today => DateOnly.FromDateTime(Now.UtcDateTime);
@@ -781,7 +783,14 @@ public sealed class ClaimService(
 
         var latestRecommendation = claim.Assessments.OrderByDescending(a => a.CreatedAt)
             .FirstOrDefault(a => a.RecommendedAmount.HasValue)?.RecommendedAmount;
-        var approvedAmount = request.ApprovedAmount ?? latestRecommendation ?? claim.EstimatedReserve;
+        if (latestRecommendation is null || latestRecommendation <= 0)
+        {
+            throw new ApiException(StatusCodes.Status400BadRequest,
+                "A positive assessment recommendation is required before a claim can be approved.");
+        }
+
+        var recommendation = latestRecommendation.Value;
+        var approvedAmount = request.ApprovedAmount ?? recommendation;
         if (approvedAmount <= 0)
         {
             throw new ApiException(StatusCodes.Status400BadRequest, "Approved amount must be greater than zero.");
@@ -797,9 +806,16 @@ public sealed class ClaimService(
             throw new ApiException(StatusCodes.Status400BadRequest, "Approved amount cannot exceed the claimed amount.");
         }
 
+        var isOverride = approvedAmount > recommendation;
         var approvedAmountMyr = MoneyConverter.ToReporting(approvedAmount, claim.Currency, _fx);
         if (actor.Role == UserRole.CLAIMS_OFFICER)
         {
+            if (isOverride)
+            {
+                throw new ApiException(StatusCodes.Status403Forbidden,
+                    $"Approval amount of {approvedAmount:N2} {claim.Currency} exceeds the assessment recommendation of {recommendation:N2} {claim.Currency}. Escalate to a Claims Manager.");
+            }
+
             var officer = await db.Officers.AsNoTracking().FirstOrDefaultAsync(o => o.Id == actor.OfficerId, ct)
                           ?? throw new ApiException(StatusCodes.Status403Forbidden, "Officer profile not found.");
             if (approvedAmountMyr > officer.ApprovalLimitMyr)
@@ -808,11 +824,33 @@ public sealed class ClaimService(
                     $"Approval amount of {approvedAmountMyr:N2} MYR exceeds your delegated authority of {officer.ApprovalLimitMyr:N2} MYR. Escalate to a Claims Manager.");
             }
         }
+        else if (actor.Role == UserRole.CLAIMS_MANAGER)
+        {
+            if (approvedAmountMyr > _authorization.ManagerApprovalLimitMyr)
+            {
+                throw new ApiException(StatusCodes.Status403Forbidden,
+                    $"Approval amount of {approvedAmountMyr:N2} MYR exceeds the manager approval limit of {_authorization.ManagerApprovalLimitMyr:N2} MYR.");
+            }
+        }
 
-        var notes = string.IsNullOrWhiteSpace(request.Notes) ? $"Approved by {actor.FullName}." : request.Notes.Trim();
-        if (notes.Length > 2000)
+        var justification = request.Notes?.Trim() ?? string.Empty;
+        if (isOverride && justification.Length == 0)
+        {
+            throw new ApiException(StatusCodes.Status400BadRequest,
+                "A justification is required when approving above the assessment recommendation.");
+        }
+
+        if (justification.Length > 2000)
         {
             throw new ApiException(StatusCodes.Status400BadRequest, "Approval notes cannot exceed 2000 characters.");
+        }
+
+        var auditNotes = isOverride
+            ? $"Override above recommendation {recommendation:N2} {claim.Currency}. Justification: {justification}"
+            : justification.Length == 0 ? $"Approved by {actor.FullName}." : justification;
+        if (auditNotes.Length > 2000)
+        {
+            throw new ApiException(StatusCodes.Status400BadRequest, "Approval audit notes cannot exceed 2000 characters.");
         }
 
         var now = Now;
@@ -833,13 +871,13 @@ public sealed class ClaimService(
             ClaimId = claim.Id,
             AssessorUserId = actor.UserId,
             AssessorName = actor.FullName,
-            AssessmentNotes = notes,
+            AssessmentNotes = auditNotes,
             RecommendedAmount = approvedAmount,
             Decision = "Approved",
             CreatedAt = now
         });
         db.ClaimActivities.Add(NewActivity(claim, previousStatus, ClaimStatus.APPROVED, "Claim approved",
-            $"Approved amount: {approvedAmount:N2} {claim.Currency} ({approvedAmountMyr:N2} MYR). {notes}", actor, now));
+            $"Approved amount: {approvedAmount:N2} {claim.Currency} ({approvedAmountMyr:N2} MYR). {auditNotes}", actor, now));
         db.OutboxEvents.Add(OutboxFactory.Create(claim, ClaimEventTypes.ClaimApproved, now));
 
         await db.SaveChangesAsync(ct);
