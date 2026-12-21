@@ -1,0 +1,22 @@
+.workbuddy-ai/
+# Local runtime data and tooling
+.local/
+*.log
+
+# .NET
+**/bin/
+**/obj/
+**/App_Data/
+*.user
+.vs/
+
+# Angular / Node
+frontend/node_modules/
+frontend/.angular/
+frontend/dist/
+frontend/.vite/
+
+# IDE / OS
+.idea/
+.DS_Store
+Thumbs.db

@@ -1,0 +1,627 @@
+<div class="page">
+  @if (loading()) {
+    <div class="page-header">
+      <div>
+        <div class="eyebrow">{{ modeLabel() }} workspace</div>
+        <h1>Loading claim…</h1>
+      </div>
+    </div>
+    <div class="loading-state"><div class="spinner"></div><span>Loading claim workspace…</span></div>
+  } @else if (error() && !claim()) {
+    <div class="empty-state card">
+      <div class="empty-icon"><mat-icon>search_off</mat-icon></div>
+      <h3>Claim unavailable</h3>
+      <p>{{ error() }}</p>
+      <a mat-flat-button color="primary" [routerLink]="backLink()">Back to claims</a>
+    </div>
+  } @else if (claim(); as c) {
+    <div class="page-header claim-page-header">
+      <div>
+        <a class="back-link" [routerLink]="backLink()"><mat-icon>arrow_back</mat-icon>{{ isManager() ? 'Back to all claims' : 'Back to my assigned claims' }}</a>
+        <div class="eyebrow">{{ modeLabel() }} workspace</div>
+        <div class="title-with-chip">
+          <h1>{{ c.claimNumber }}</h1>
+          <span [class]="'chip chip-lg chip-' + statusTone(c.status)">{{ statusLabel(c.status) }}</span>
+          <span [class]="'chip chip-' + priorityTone(c.priority)">{{ titleCase(c.priority) }} priority</span>
+          @if (c.isOverdue) {
+            <span class="chip chip-danger"><mat-icon>schedule</mat-icon>Overdue</span>
+          }
+        </div>
+        <p>{{ c.customerName }} · {{ c.policyNumber }} · {{ marketName(c.market) }} · {{ claimTypeLabel(c.claimType) }} claim</p>
+      </div>
+      <div class="page-actions">
+        @if (canPickup()) {
+          <button mat-flat-button color="primary" type="button" [disabled]="busy() === 'pickup'" (click)="pickup()">
+            @if (busy() === 'pickup') { <mat-spinner diameter="18"></mat-spinner> } @else { <mat-icon>pan_tool_alt</mat-icon> }
+            Pick up claim
+          </button>
+        }
+        @if (isManager()) {
+          <a mat-stroked-button [routerLink]="backLink()"><mat-icon>list</mat-icon>All claims</a>
+        }
+      </div>
+    </div>
+
+    @if (actionError()) {
+      <div class="alert alert-danger" role="alert"><mat-icon>error_outline</mat-icon><span>{{ actionError() }}</span></div>
+    }
+    @if (actionSuccess()) {
+      <div class="alert alert-success"><mat-icon>check_circle</mat-icon><span>{{ actionSuccess() }}</span></div>
+    }
+
+    <div class="summary-strip workspace-strip">
+      <div class="summary-item">
+        <span class="detail-label">Claimed amount</span>
+        <strong>{{ money(c.claimedAmount, c.currency) }}</strong>
+        @if (c.currency !== 'MYR') { <small>≈ {{ myr(c.claimedAmountMyr) }}</small> } @else { <small>{{ c.daysOpen }} day{{ c.daysOpen === 1 ? '' : 's' }} open</small> }
+      </div>
+      <div class="summary-item">
+        <span class="detail-label">Estimated reserve</span>
+        <strong>{{ money(c.estimatedReserve, c.currency) }}</strong>
+        @if (c.currency !== 'MYR') { <small>≈ {{ myr(c.estimatedReserveMyr) }}</small> } @else { <small>Reserve for this claim</small> }
+      </div>
+      <div class="summary-item">
+        <span class="detail-label">Approved amount</span>
+        <strong>{{ c.approvedAmount > 0 ? money(c.approvedAmount, c.currency) : 'Not decided' }}</strong>
+        @if (c.approvedAmount > 0 && c.currency !== 'MYR') { <small>≈ {{ myr(c.approvedAmountMyr) }}</small> } @else if (c.approvedAmount > 0) { <small>Approved settlement</small> }
+      </div>
+      <div class="summary-item">
+        <span class="detail-label">Total paid</span>
+        <strong>{{ money(c.totalPaid, c.currency) }}</strong>
+        @if (c.currency !== 'MYR') { <small>≈ {{ myr(c.totalPaidMyr) }}</small> } @else { <small>Recorded payments</small> }
+      </div>
+      <div class="summary-item highlight">
+        <span class="detail-label">Outstanding exposure · this claim</span>
+        <strong>{{ money(c.outstandingExposure, c.currency) }}</strong>
+        @if (c.currency !== 'MYR') { <small>≈ {{ myr(c.outstandingExposureMyr) }}</small> } @else { <small>Reserve less payments</small> }
+      </div>
+    </div>
+
+    @if (c.status === 'REJECTED') {
+      <div class="alert alert-danger">
+        <mat-icon>block</mat-icon>
+        <span><strong>Claim rejected {{ formatDateTime(c.rejectedAt) }}.</strong> {{ c.rejectionReason }}</span>
+      </div>
+    }
+    @if (c.status === 'SETTLED') {
+      <div class="alert alert-success">
+        <mat-icon>task_alt</mat-icon>
+        <span><strong>Claim settled {{ formatDateTime(c.settledAt) }}.</strong> Full settlement has been paid and the claim is closed.</span>
+      </div>
+    }
+
+    <mat-tab-group class="workspace-tabs" [selectedIndex]="tabIndex()" (selectedIndexChange)="tabIndex.set($event)" animationDuration="0ms">
+      <!-- ============================== OVERVIEW ============================== -->
+      <mat-tab label="Overview">
+        <div class="tab-body content-grid content-grid-wide">
+          <div class="stack">
+            <section class="card">
+              <div class="card-header">
+                <div><h2>Claim summary</h2><p>Incident details reported by the customer.</p></div>
+                <span class="type-pill"><mat-icon>{{ c.claimType === 'MOTOR' ? 'directions_car' : 'home_work' }}</mat-icon>{{ claimTypeLabel(c.claimType) }}</span>
+              </div>
+              <p class="description-text">{{ c.description }}</p>
+              <div class="detail-grid">
+                <div class="detail-item"><span class="detail-label">Incident date</span><span class="detail-value">{{ formatDate(c.incidentDate) }}</span></div>
+                <div class="detail-item"><span class="detail-label">Submitted</span><span class="detail-value">{{ formatDateTime(c.createdAt) }} ({{ timeAgo(c.createdAt) }})</span></div>
+                <div class="detail-item"><span class="detail-label">Policy</span><span class="detail-value">{{ c.policyNumber }} · {{ c.policy.productName }}</span></div>
+                <div class="detail-item"><span class="detail-label">Assigned officer</span><span class="detail-value">{{ c.assignedOfficerName || 'Unassigned' }}</span></div>
+                <div class="detail-item"><span class="detail-label">Last updated</span><span class="detail-value">{{ formatDateTime(c.updatedAt) }}</span></div>
+                <div class="detail-item"><span class="detail-label">Claim version</span><span class="detail-value">v{{ c.version }} · exposure snapshot sequence</span></div>
+              </div>
+            </section>
+
+            <section class="card">
+              <div class="card-header">
+                <div><h2>Claim documents</h2><p>Evidence uploaded by the customer, officer or manager.</p></div>
+                <span class="count-badge">{{ c.documents.length }}</span>
+              </div>
+              @if (c.documents.length === 0) {
+                <div class="inline-empty"><mat-icon>folder_open</mat-icon><span>No documents uploaded yet.</span></div>
+              } @else {
+                <div class="document-list">
+                  @for (doc of c.documents; track doc.id) {
+                    <div class="document-row">
+                      <div class="document-icon"><mat-icon>description</mat-icon></div>
+                      <div class="document-meta">
+                        <strong>{{ doc.fileName }}</strong>
+                        <span>{{ doc.documentType }} · {{ fileSize(doc.fileSize) }} · {{ doc.uploadedByName }} · {{ formatDateTime(doc.uploadedAt) }}</span>
+                      </div>
+                      <button mat-stroked-button type="button" (click)="download(doc)"><mat-icon>download</mat-icon>Download</button>
+                    </div>
+                  }
+                </div>
+              }
+              <div class="upload-panel">
+                <div class="upload-panel-title"><mat-icon>cloud_upload</mat-icon><strong>Add a document to the claim file</strong></div>
+                <div class="upload-controls">
+                  <mat-form-field appearance="outline" class="doc-type-field">
+                    <mat-label>Document type</mat-label>
+                    <mat-select [value]="docType()" (selectionChange)="docType.set($event.value)">
+                      @for (type of documentTypes; track type) { <mat-option [value]="type">{{ type }}</mat-option> }
+                    </mat-select>
+                  </mat-form-field>
+                  <input #wsFileInput type="file" class="native-file-input" accept=".pdf,.jpg,.jpeg,.png,.webp,.doc,.docx,.txt" (change)="onFileSelected($event)" />
+                  <button mat-stroked-button type="button" class="choose-file-button" (click)="wsFileInput.click()">
+                    <mat-icon>attach_file</mat-icon>{{ selectedFile()?.name || 'Choose file' }}
+                  </button>
+                  <button mat-flat-button color="primary" type="button" (click)="upload(wsFileInput)" [disabled]="uploading() || !selectedFile()">
+                    @if (uploading()) { <mat-spinner diameter="18"></mat-spinner> } @else { <mat-icon>upload</mat-icon> }
+                    Upload
+                  </button>
+                </div>
+                <p class="upload-hint">PDF, JPG, PNG, WEBP, DOC, DOCX or TXT · up to 10 MB per file.</p>
+              </div>
+            </section>
+
+            <section class="card">
+              <div class="card-header"><div><h2>Claim activity</h2><p>Status changes and actions with the user responsible.</p></div></div>
+              <div class="timeline compact">
+                @for (item of c.activities; track item.id) {
+                  <div class="timeline-item">
+                    <div class="timeline-dot muted-dot"><mat-icon>history</mat-icon></div>
+                    <div class="timeline-body">
+                      <div class="timeline-head">
+                        <strong>{{ item.action }}</strong>
+                        <span>{{ formatDateTime(item.createdAt) }}</span>
+                      </div>
+                      @if (item.notes) { <p>{{ item.notes }}</p> }
+                      <div class="timeline-foot">
+                        <span>{{ item.performedByName }}</span>
+                        @if (item.toStatus) { <span [class]="'chip chip-sm chip-' + statusTone(item.toStatus)">{{ statusLabel(item.toStatus) }}</span> }
+                      </div>
+                    </div>
+                  </div>
+                }
+              </div>
+            </section>
+          </div>
+
+          <aside class="stack">
+            <section class="card">
+              <div class="card-header"><div><h2>Assignment</h2><p>Ownership of this claim.</p></div></div>
+              @if (c.assignedOfficerName) {
+                <div class="assignee-row">
+                  <div class="avatar">{{ initials(c.assignedOfficerName) }}</div>
+                  <div>
+                    <strong>{{ c.assignedOfficerName }}</strong>
+                    <span>Assigned {{ formatDateTime(c.assignedAt) }}</span>
+                  </div>
+                  @if (isAssignedToMe()) { <span class="chip chip-info">You</span> }
+                </div>
+              } @else {
+                <div class="inline-empty"><mat-icon>person_search</mat-icon><span>Unassigned · waiting in the incoming queue.</span></div>
+              }
+
+              @if (canAssign()) {
+                <form [formGroup]="assignForm" (ngSubmit)="assign()" class="form-stack compact-form">
+                  <mat-form-field appearance="outline" class="full-width">
+                    <mat-label>{{ c.assignedOfficerId ? 'Reassign to' : 'Assign to' }}</mat-label>
+                    <mat-select formControlName="officerId" placeholder="Select a Claims Officer">
+                      @for (officer of officers(); track officer.id) {
+                        <mat-option [value]="officer.id" [disabled]="officer.id === c.assignedOfficerId">
+                          {{ officer.fullName }} · limit {{ myr(officer.approvalLimitMyr) }}
+                        </mat-option>
+                      }
+                    </mat-select>
+                  </mat-form-field>
+                  <mat-form-field appearance="outline" class="full-width">
+                    <mat-label>Assignment note (optional)</mat-label>
+                    <input matInput formControlName="notes" placeholder="e.g. Complex property loss" />
+                  </mat-form-field>
+                  <button mat-flat-button color="primary" type="submit" [disabled]="busy() === 'assign'">
+                    @if (busy() === 'assign') { <mat-spinner diameter="18"></mat-spinner> } @else { <mat-icon>assignment_ind</mat-icon> }
+                    {{ c.assignedOfficerId ? 'Reassign claim' : 'Assign claim' }}
+                  </button>
+                </form>
+              } @else if (!isManager()) {
+                <p class="muted-note"><mat-icon>info</mat-icon>Managers assign and reassign claims between officers.</p>
+              }
+            </section>
+
+            <section class="card">
+              <div class="card-header"><div><h2>Customer & policy</h2><p>Who and what is covered.</p></div></div>
+              <div class="detail-grid single">
+                <div class="detail-item"><span class="detail-label">Customer</span><span class="detail-value">{{ c.customer.fullName }}</span></div>
+                <div class="detail-item"><span class="detail-label">Email</span><span class="detail-value">{{ c.customer.email }}</span></div>
+                <div class="detail-item"><span class="detail-label">Phone</span><span class="detail-value">{{ c.customer.phone || '—' }}</span></div>
+                <div class="detail-item"><span class="detail-label">Policy</span><span class="detail-value">{{ c.policy.policyNumber }} · {{ c.policy.productName }}</span></div>
+                <div class="detail-item"><span class="detail-label">Insured risk</span><span class="detail-value">{{ c.policy.riskDescription }}</span></div>
+                <div class="detail-item"><span class="detail-label">Coverage period</span><span class="detail-value">{{ formatDate(c.policy.startDate) }} – {{ formatDate(c.policy.endDate) }}</span></div>
+                <div class="detail-item"><span class="detail-label">Coverage limit / excess</span><span class="detail-value">{{ money(c.policy.coverageLimit, c.policy.currency) }} / {{ money(c.policy.excess, c.policy.currency) }}</span></div>
+              </div>
+            </section>
+
+            @if (c.infoRequestMessage) {
+              <section class="card">
+                <div class="card-header"><div><h2>Information exchange</h2><p>Requested {{ formatDateTime(c.infoRequestedAt) }}</p></div><span class="chip chip-orange">Requested</span></div>
+                <div class="message-box"><span class="message-label">Officer request</span><p>{{ c.infoRequestMessage }}</p></div>
+                @if (c.customerResponseMessage) {
+                  <div class="message-box neutral"><span class="message-label">Customer response · {{ formatDateTime(c.customerRespondedAt) }}</span><p>{{ c.customerResponseMessage }}</p></div>
+                } @else {
+                  <p class="muted-note"><mat-icon>hourglass_empty</mat-icon>Awaiting customer response.</p>
+                }
+              </section>
+            }
+
+            <section class="callout callout-info">
+              <div class="callout-icon"><mat-icon>shield</mat-icon></div>
+              <div>
+                <strong>Individual claim view</strong>
+                <p>Reserve and payment figures here relate only to this claim. Consolidated liability exposure is restricted to the Claims Manager portal.</p>
+              </div>
+            </section>
+          </aside>
+        </div>
+      </mat-tab>
+
+      <!-- ============================== ASSESSMENT & DECISION ============================== -->
+      <mat-tab label="Assessment & decision">
+        <div class="tab-body content-grid content-grid-wide">
+          <div class="stack">
+            <section class="card">
+              <div class="card-header">
+                <div><h2>Assessment</h2><p>Review coverage, evidence and quantum, then record your recommendation.</p></div>
+                <span class="count-badge">{{ c.assessments.length }} note{{ c.assessments.length === 1 ? '' : 's' }}</span>
+              </div>
+
+              @if (canAssess()) {
+                <form [formGroup]="assessForm" (ngSubmit)="assess(false)" class="form-stack">
+                  <mat-form-field appearance="outline" class="full-width">
+                    <mat-label>Assessment notes</mat-label>
+                    <textarea matInput rows="4" formControlName="assessmentNotes" maxlength="4000" placeholder="Coverage confirmation, damage review, documents considered, liability view and recommendation…"></textarea>
+                    @if (assessForm.controls.assessmentNotes.touched && assessForm.controls.assessmentNotes.invalid) {
+                      <mat-error>Assessment notes must be at least 5 characters.</mat-error>
+                    }
+                  </mat-form-field>
+                  <div class="assess-row">
+                    <mat-form-field appearance="outline" class="amount-field">
+                      <mat-label>Recommended settlement amount</mat-label>
+                      <span matPrefix class="currency-prefix">{{ c.currency }}&nbsp;</span>
+                      <input matInput type="number" min="0" step="0.01" formControlName="recommendedAmount" />
+                      <mat-hint>Maximum {{ money(c.claimedAmount, c.currency) }}</mat-hint>
+                    </mat-form-field>
+                    <div class="assess-actions">
+                      <button mat-stroked-button type="button" [disabled]="busy() === 'assess'" (click)="assess(false)">
+                        @if (busy() === 'assess') { <mat-spinner diameter="18"></mat-spinner> } @else { <mat-icon>save</mat-icon> }
+                        Save assessment
+                      </button>
+                      <button mat-flat-button color="primary" type="button" [disabled]="busy() === 'assess'" (click)="assess(true)">
+                        <mat-icon>send</mat-icon>Submit for approval
+                      </button>
+                    </div>
+                  </div>
+                  <p class="muted-note"><mat-icon>info</mat-icon>Saving keeps the claim under assessment. Submitting for approval moves it to Pending approval and records an Assessed step in the claim history.</p>
+                </form>
+              } @else {
+                <div class="inline-empty"><mat-icon>info</mat-icon><span>{{ assessmentUnavailableMessage(c) }}</span></div>
+              }
+            </section>
+
+            @if (canRequestInfo()) {
+              <section class="card">
+                <div class="card-header"><div><h2>Request additional information</h2><p>Ask the customer for missing documents or clarification.</p></div></div>
+                <form [formGroup]="infoForm" (ngSubmit)="requestInformation()" class="form-stack">
+                  <mat-form-field appearance="outline" class="full-width">
+                    <mat-label>Message to the customer</mat-label>
+                    <textarea matInput rows="3" formControlName="message" maxlength="2000" placeholder="List exactly what the customer needs to provide…"></textarea>
+                    @if (infoForm.controls.message.touched && infoForm.controls.message.invalid) {
+                      <mat-error>Enter a message of at least 5 characters.</mat-error>
+                    }
+                  </mat-form-field>
+                  <div class="form-actions">
+                    <span class="muted-note"><mat-icon>swap_horiz</mat-icon>The claim moves to Info requested until the customer responds.</span>
+                    <button mat-flat-button color="primary" type="submit" [disabled]="busy() === 'info'">
+                      @if (busy() === 'info') { <mat-spinner diameter="18"></mat-spinner> } @else { <mat-icon>mark_email_unread</mat-icon> }
+                      Request information
+                    </button>
+                  </div>
+                </form>
+              </section>
+            }
+
+            <section class="card">
+              <div class="card-header"><div><h2>Assessment history</h2><p>Chronological record of assessment notes and decisions.</p></div></div>
+              @if (c.assessments.length === 0) {
+                <div class="inline-empty"><mat-icon>fact_check</mat-icon><span>No assessment notes recorded yet.</span></div>
+              } @else {
+                <div class="timeline">
+                  @for (item of c.assessments; track item.id) {
+                    <div class="timeline-item">
+                      <div class="timeline-dot"><mat-icon>{{ item.decision === 'Rejected' ? 'close' : item.decision === 'Approved' ? 'check' : item.decision === 'InfoRequested' ? 'mark_email_unread' : 'edit_note' }}</mat-icon></div>
+                      <div class="timeline-body">
+                        <div class="timeline-head">
+                          <strong>{{ decisionLabel(item.decision) }}</strong>
+                          <span>{{ formatDateTime(item.createdAt) }}</span>
+                        </div>
+                        <p>{{ item.assessmentNotes }}</p>
+                        <div class="timeline-foot">
+                          <span>{{ item.assessorName }}</span>
+                          @if (item.recommendedAmount != null) { <span>Recommended: {{ money(item.recommendedAmount, c.currency) }}</span> }
+                        </div>
+                      </div>
+                    </div>
+                  }
+                </div>
+              }
+            </section>
+          </div>
+
+          <aside class="stack">
+            <section class="card decision-card">
+              <div class="card-header"><div><h2>Decision</h2><p>Approve or reject this claim.</p></div></div>
+
+              @if (canApprove()) {
+                <div class="authority-banner" [class.manager]="isManager()">
+                  <mat-icon>{{ isManager() ? 'verified_user' : 'policy' }}</mat-icon>
+                  <div>
+                    @if (isManager()) {
+                      <strong>Claims Manager authority</strong>
+                      <span>You can approve any amount up to the claimed amount of {{ money(c.claimedAmount, c.currency) }}.</span>
+                    } @else {
+                      <strong>Delegated approval authority</strong>
+                      <span>Approvals above your limit are rejected by the API and must be escalated to a Claims Manager.</span>
+                    }
+                  </div>
+                </div>
+                <form [formGroup]="approveForm" (ngSubmit)="approve()" class="form-stack compact-form">
+                  <mat-form-field appearance="outline" class="full-width">
+                    <mat-label>Approved settlement amount</mat-label>
+                    <span matPrefix class="currency-prefix">{{ c.currency }}&nbsp;</span>
+                    <input matInput type="number" min="0.01" step="0.01" formControlName="approvedAmount" />
+                    <mat-hint>Approval aligns the estimated reserve to this amount.</mat-hint>
+                  </mat-form-field>
+                  <mat-form-field appearance="outline" class="full-width">
+                    <mat-label>Approval notes (optional)</mat-label>
+                    <textarea matInput rows="2" formControlName="notes" maxlength="2000" placeholder="Basis for approval, authority reference…"></textarea>
+                  </mat-form-field>
+                  <button mat-flat-button color="primary" type="submit" [disabled]="busy() === 'approve'">
+                    @if (busy() === 'approve') { <mat-spinner diameter="18"></mat-spinner> } @else { <mat-icon>verified</mat-icon> }
+                    Approve claim
+                  </button>
+                </form>
+              } @else if (c.status === 'REJECTED') {
+                <div class="message-box danger"><span class="message-label">Rejected {{ formatDateTime(c.rejectedAt) }}</span><p>{{ c.rejectionReason }}</p></div>
+              } @else if (c.approvedAmount > 0) {
+                <div class="decision-approved-box">
+                  <div class="decision-icon approved"><mat-icon>verified</mat-icon></div>
+                  <div>
+                    <strong>Approved {{ money(c.approvedAmount, c.currency) }}</strong>
+                    <span>Recorded {{ formatDateTime(c.approvedAt) }} · status {{ statusLabel(c.status) }}</span>
+                  </div>
+                </div>
+              } @else {
+                <div class="inline-empty">
+                  <mat-icon>hourglass_top</mat-icon>
+                  <span>
+                    @if (c.status === 'PENDING_INFORMATION') { Resolve the customer's information request before a decision. }
+                    @else if (c.status === 'ASSIGNED') { Save an assessment first, then approve or reject the claim. }
+                    @else if (c.status === 'NEW') { Pick up the claim before recording a decision. }
+                    @else { No approval actions are available for your role in this status. }
+                  </span>
+                </div>
+              }
+
+              @if (canReject()) {
+                <div class="danger-zone">
+                  <div class="danger-zone-title"><mat-icon>gpp_maybe</mat-icon><span>Reject this claim</span></div>
+                  <form [formGroup]="rejectForm" (ngSubmit)="reject()" class="form-stack compact-form">
+                    <mat-form-field appearance="outline" class="full-width">
+                      <mat-label>Rejection reason</mat-label>
+                      <textarea matInput rows="3" formControlName="reason" maxlength="2000" placeholder="Explain clearly why the claim is not covered…"></textarea>
+                      @if (rejectForm.controls.reason.touched && rejectForm.controls.reason.invalid) {
+                        <mat-error>Rejection reason must be at least 5 characters.</mat-error>
+                      }
+                    </mat-form-field>
+                    <button mat-stroked-button type="submit" class="danger-button" [disabled]="busy() === 'reject'">
+                      @if (busy() === 'reject') { <mat-spinner diameter="18"></mat-spinner> } @else { <mat-icon>block</mat-icon> }
+                      Reject claim
+                    </button>
+                  </form>
+                </div>
+              }
+            </section>
+
+            @if (c.infoRequestMessage) {
+              <section class="card">
+                <div class="card-header"><div><h2>Customer information</h2><p>Requested {{ formatDateTime(c.infoRequestedAt) }}</p></div></div>
+                <div class="message-box"><span class="message-label">Request</span><p>{{ c.infoRequestMessage }}</p></div>
+                @if (c.customerResponseMessage) {
+                  <div class="message-box neutral"><span class="message-label">Customer response · {{ formatDateTime(c.customerRespondedAt) }}</span><p>{{ c.customerResponseMessage }}</p></div>
+                } @else {
+                  <p class="muted-note"><mat-icon>hourglass_empty</mat-icon>Awaiting customer response. New documents will appear in the Overview tab.</p>
+                }
+              </section>
+            }
+          </aside>
+        </div>
+      </mat-tab>
+
+      <!-- ============================== RESERVES & PAYMENTS ============================== -->
+      <mat-tab label="Reserves & payments">
+        <div class="tab-body content-grid content-grid-wide">
+          <div class="stack">
+            <section class="card">
+              <div class="card-header">
+                <div><h2>Estimated reserve</h2><p>Every change queues a ReserveChanged event for the exposure projection.</p></div>
+                <span class="amount-badge">{{ money(c.estimatedReserve, c.currency) }}</span>
+              </div>
+
+              @if (canReserve()) {
+                <form [formGroup]="reserveForm" (ngSubmit)="updateReserve()" class="form-stack">
+                  <div class="assess-row">
+                    <mat-form-field appearance="outline" class="amount-field">
+                      <mat-label>New estimated reserve</mat-label>
+                      <span matPrefix class="currency-prefix">{{ c.currency }}&nbsp;</span>
+                      <input matInput type="number" min="0" step="0.01" formControlName="estimatedReserve" />
+                      <mat-hint>Maximum {{ money(c.claimedAmount, c.currency) }}</mat-hint>
+                    </mat-form-field>
+                    <mat-form-field appearance="outline" class="grow">
+                      <mat-label>Reason for change</mat-label>
+                      <input matInput formControlName="reason" maxlength="1000" placeholder="e.g. Workshop estimate received; parts and labour verified" />
+                      @if (reserveForm.controls.reason.touched && reserveForm.controls.reason.invalid) {
+                        <mat-error>Enter a reason of at least 3 characters.</mat-error>
+                      }
+                    </mat-form-field>
+                    <button mat-flat-button color="primary" type="submit" [disabled]="busy() === 'reserve'">
+                      @if (busy() === 'reserve') { <mat-spinner diameter="18"></mat-spinner> } @else { <mat-icon>savings</mat-icon> }
+                      Update reserve
+                    </button>
+                  </div>
+                </form>
+              } @else {
+                <div class="inline-empty"><mat-icon>lock</mat-icon><span>{{ reserveUnavailableMessage(c) }}</span></div>
+              }
+
+              @if (c.reserveHistory.length > 0) {
+                <div class="table-wrap reserve-history">
+                  <table class="data-table compact-table">
+                    <thead>
+                      <tr><th>Changed</th><th>Previous</th><th>New reserve</th><th>Reason</th><th>Changed by</th></tr>
+                    </thead>
+                    <tbody>
+                      @for (item of c.reserveHistory; track item.id) {
+                        <tr>
+                          <td>{{ formatDateTime(item.changedAt) }}</td>
+                          <td>{{ money(item.previousReserve, c.currency) }}</td>
+                          <td><strong>{{ money(item.newReserve, c.currency) }}</strong></td>
+                          <td>{{ item.reason }}</td>
+                          <td>{{ item.changedByName }}</td>
+                        </tr>
+                      }
+                    </tbody>
+                  </table>
+                </div>
+              } @else {
+                <div class="inline-empty"><mat-icon>history</mat-icon><span>No reserve changes recorded yet.</span></div>
+              }
+            </section>
+
+            <section class="card">
+              <div class="card-header">
+                <div><h2>Settlement payments</h2><p>Payments reduce the reserve and outstanding exposure for this claim.</p></div>
+                @if (c.payments.length > 0) { <span class="count-badge">{{ c.payments.length }}</span> }
+              </div>
+
+              @if (c.approvedAmount > 0) {
+                <div class="payment-summary three">
+                  <div><span>Approved amount</span><strong>{{ money(c.approvedAmount, c.currency) }}</strong></div>
+                  <div><span>Total paid</span><strong>{{ money(c.totalPaid, c.currency) }}</strong></div>
+                  <div class="emphasis"><span>Remaining balance</span><strong>{{ money(remainingBalance(), c.currency) }}</strong></div>
+                </div>
+              }
+
+              @if (canPay()) {
+                <form [formGroup]="paymentForm" (ngSubmit)="recordPayment()" class="form-stack payment-form">
+                  <div class="form-row three-col">
+                    <mat-form-field appearance="outline" class="full-width">
+                      <mat-label>Payment amount</mat-label>
+                      <span matPrefix class="currency-prefix">{{ c.currency }}&nbsp;</span>
+                      <input matInput type="number" min="0.01" step="0.01" formControlName="amount" />
+                      <mat-hint>Remaining: {{ money(remainingBalance(), c.currency) }}</mat-hint>
+                    </mat-form-field>
+                    <mat-form-field appearance="outline" class="full-width">
+                      <mat-label>Payment reference</mat-label>
+                      <input matInput formControlName="paymentReference" maxlength="80" placeholder="e.g. PAY-2026-0042-A" />
+                      @if (paymentForm.controls.paymentReference.touched && paymentForm.controls.paymentReference.invalid) {
+                        <mat-error>Payment reference is required.</mat-error>
+                      }
+                    </mat-form-field>
+                    <mat-form-field appearance="outline" class="full-width">
+                      <mat-label>Payment method</mat-label>
+                      <mat-select formControlName="paymentMethod">
+                        @for (method of paymentMethods; track method) { <mat-option [value]="method">{{ method }}</mat-option> }
+                      </mat-select>
+                    </mat-form-field>
+                  </div>
+                  <mat-form-field appearance="outline" class="full-width">
+                    <mat-label>Payment notes (optional)</mat-label>
+                    <input matInput formControlName="notes" maxlength="1000" placeholder="e.g. First instalment to approved repairer" />
+                  </mat-form-field>
+                  <div class="form-actions">
+                    <span class="muted-note"><mat-icon>bolt</mat-icon>A full payment automatically settles the claim; partial payments keep it in Partially paid.</span>
+                    <button mat-flat-button color="primary" type="submit" [disabled]="busy() === 'pay'">
+                      @if (busy() === 'pay') { <mat-spinner diameter="18"></mat-spinner> } @else { <mat-icon>payments</mat-icon> }
+                      Record payment
+                    </button>
+                  </div>
+                </form>
+              } @else if (c.approvedAmount > 0) {
+                <p class="muted-note">
+                  <mat-icon>info</mat-icon>
+                  @if (isManager()) { Payments are recorded by the assigned Claims Officer. As Claims Manager you can oversee settlement progress here. }
+                  @else if (remainingBalance() <= 0) { This claim is fully paid. }
+                  @else { Payments are recorded by the assigned Claims Officer for this claim. }
+                </p>
+              } @else {
+                <div class="inline-empty"><mat-icon>payments</mat-icon><span>Payments become available after the claim is approved.</span></div>
+              }
+
+              @if (c.payments.length > 0) {
+                <div class="table-wrap">
+                  <table class="data-table compact-table">
+                    <thead>
+                      <tr><th>Paid</th><th>Reference</th><th>Method</th><th class="text-right">Amount</th><th>Recorded by</th></tr>
+                    </thead>
+                    <tbody>
+                      @for (payment of c.payments; track payment.id) {
+                        <tr>
+                          <td>{{ formatDateTime(payment.paidAt) }}</td>
+                          <td><strong>{{ payment.paymentReference }}</strong>@if (payment.notes) { <div class="cell-sub">{{ payment.notes }}</div> }</td>
+                          <td>{{ payment.paymentMethod }}</td>
+                          <td class="text-right"><strong>{{ money(payment.amount, payment.currency) }}</strong>@if (payment.currency !== 'MYR') { <div class="cell-sub">{{ myr(payment.amountMyr) }}</div> }</td>
+                          <td>{{ payment.recordedByName }}</td>
+                        </tr>
+                      }
+                    </tbody>
+                  </table>
+                </div>
+              } @else {
+                <div class="inline-empty"><mat-icon>receipt</mat-icon><span>No payments recorded for this claim yet.</span></div>
+              }
+            </section>
+          </div>
+
+          <aside class="stack">
+            <section class="card settlement-card">
+              <div class="card-header"><div><h2>Settlement</h2><p>Move an approved claim towards payment.</p></div></div>
+              @if (c.status === 'SETTLED') {
+                <div class="settled-banner"><mat-icon>task_alt</mat-icon><span>Settled in full on {{ formatDateTime(c.settledAt) }}. No further action is required.</span></div>
+              } @else if (canSettle()) {
+                <p class="muted">The claim is approved for <strong>{{ money(c.approvedAmount, c.currency) }}</strong>. Begin settlement to move it into the Settlement step before recording payments.</p>
+                <button mat-flat-button color="primary" type="button" class="full-width" [disabled]="busy() === 'settlement'" (click)="beginSettlement()">
+                  @if (busy() === 'settlement') { <mat-spinner diameter="18"></mat-spinner> } @else { <mat-icon>play_arrow</mat-icon> }
+                  Begin settlement
+                </button>
+              } @else if (c.status === 'SETTLEMENT' || c.status === 'PAID') {
+                <div class="settlement-status">
+                  <span [class]="'chip chip-lg chip-' + statusTone(c.status)">{{ statusLabel(c.status) }}</span>
+                  <p class="muted">Remaining balance to pay: <strong>{{ money(remainingBalance(), c.currency) }}</strong></p>
+                </div>
+                @if (!isManager() && isAssignedToMe()) {
+                  <p class="muted-note"><mat-icon>payments</mat-icon>Record the next payment in the Payments card.</p>
+                }
+              } @else if (c.status === 'REJECTED') {
+                <p class="muted">This claim was rejected. No settlement will be processed.</p>
+              } @else {
+                <p class="muted">Settlement becomes available once the claim is approved. Current status: <strong>{{ statusLabel(c.status) }}</strong>.</p>
+              }
+            </section>
+
+            <section class="card">
+              <div class="card-header"><div><h2>Financial summary</h2><p>Individual claim figures only.</p></div></div>
+              <div class="financial-list">
+                <div><span>Claimed</span><strong>{{ money(c.claimedAmount, c.currency) }}</strong>@if (c.currency !== 'MYR') { <small>{{ myr(c.claimedAmountMyr) }}</small> }</div>
+                <div><span>Estimated reserve</span><strong>{{ money(c.estimatedReserve, c.currency) }}</strong>@if (c.currency !== 'MYR') { <small>{{ myr(c.estimatedReserveMyr) }}</small> }</div>
+                <div><span>Approved</span><strong>{{ money(c.approvedAmount, c.currency) }}</strong>@if (c.currency !== 'MYR') { <small>{{ myr(c.approvedAmountMyr) }}</small> }</div>
+                <div><span>Total paid</span><strong>{{ money(c.totalPaid, c.currency) }}</strong>@if (c.currency !== 'MYR') { <small>{{ myr(c.totalPaidMyr) }}</small> }</div>
+                <div class="total"><span>Outstanding exposure</span><strong>{{ money(c.outstandingExposure, c.currency) }}</strong>@if (c.currency !== 'MYR') { <small>{{ myr(c.outstandingExposureMyr) }}</small> }</div>
+              </div>
+              <p class="muted-note"><mat-icon>info</mat-icon>Outstanding exposure = current reserve − total payments made.</p>
+            </section>
+          </aside>
+        </div>
+      </mat-tab>
+    </mat-tab-group>
+  }
+</div>
