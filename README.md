@@ -373,7 +373,7 @@ cd backend
 dotnet test Chubb.Claims.sln
 ```
 
-Verified result: **47 passed, 0 failed**.
+Verified result: **101 passed, 0 failed** (47 baseline + 54 business-testing sprint regression tests). The full sprint scenarios, defects, fixes, ambiguities and risks are documented in [`docs/BUSINESS_TESTING_REPORT.md`](docs/BUSINESS_TESTING_REPORT.md).
 
 Coverage includes:
 

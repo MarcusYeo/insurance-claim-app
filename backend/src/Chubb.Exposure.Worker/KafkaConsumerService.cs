@@ -112,6 +112,14 @@ public sealed class KafkaConsumerService(
                     {
                         break;
                     }
+                    catch (InvalidClaimEventException ex)
+                    {
+                        logger.LogError(ex,
+                            "Discarding invalid claim event {EventId} ({EventType}) at {Offset}",
+                            payload.EventId, payload.EventType, result.TopicPartitionOffset);
+                        consumer.Commit(result);
+                        handled = true;
+                    }
                     catch (Exception ex)
                     {
                         logger.LogError(ex, "Failed to project event {EventId} ({EventType}); retrying", payload.EventId, payload.EventType);

@@ -84,6 +84,8 @@ public sealed class ClaimsDbContext(DbContextOptions<ClaimsDbContext> options) :
             entity.Property(x => x.ClaimType).HasConversion<string>().HasMaxLength(20).IsRequired();
             entity.Property(x => x.Status).HasConversion<string>().HasMaxLength(40).IsRequired();
             entity.Property(x => x.Priority).HasConversion<string>().HasMaxLength(20).IsRequired();
+            // PostgreSQL system column used as an optimistic concurrency token for every claim update.
+            entity.Property<uint>("xmin").IsRowVersion();
             entity.Property(x => x.Market).HasMaxLength(8).IsRequired();
             entity.Property(x => x.Currency).HasMaxLength(8).IsRequired();
             entity.Property(x => x.Description).HasMaxLength(4000).IsRequired();

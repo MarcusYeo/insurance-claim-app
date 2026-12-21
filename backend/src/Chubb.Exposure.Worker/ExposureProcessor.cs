@@ -21,7 +21,33 @@ public sealed class ExposureProcessor(
     {
         if (payload.EventId == Guid.Empty || payload.ClaimId == Guid.Empty)
         {
-            throw new InvalidOperationException("Claim event must contain a valid event id and claim id.");
+            throw new InvalidClaimEventException("Claim event must contain a valid event id and claim id.");
+        }
+
+        if (payload.Version <= 0)
+        {
+            throw new InvalidClaimEventException("Claim event version must be greater than zero.");
+        }
+
+        if (string.IsNullOrWhiteSpace(payload.Status) || string.IsNullOrWhiteSpace(payload.Market) ||
+            string.IsNullOrWhiteSpace(payload.ClaimType))
+        {
+            throw new InvalidClaimEventException("Claim event must contain a status, market and claim type.");
+        }
+
+        if (payload.ClaimedAmount < 0 || payload.EstimatedReserve < 0 || payload.ApprovedAmount < 0 ||
+            payload.TotalPaid < 0 || payload.OutstandingExposure < 0)
+        {
+            throw new InvalidClaimEventException("Claim event financial amounts cannot be negative.");
+        }
+
+        try
+        {
+            MoneyConverter.GetRate(payload.Currency, _fx);
+        }
+        catch (InvalidOperationException ex)
+        {
+            throw new InvalidClaimEventException($"Claim event has an unsupported currency: {ex.Message}");
         }
 
         await using var transaction = await db.Database.BeginTransactionAsync(ct);

@@ -72,7 +72,7 @@ public sealed class ClaimService(
         var claims = await db.Claims.AsNoTracking()
             .Include(c => c.Policy)
             .Where(c => c.CustomerId == customer.Id)
-            .OrderByDescending(c => c.UpdatedAt)
+            .OrderByDescending(c => c.UpdatedAt).ThenByDescending(c => c.ClaimNumber)
             .ToListAsync(ct);
 
         return new CustomerDashboardDto
@@ -102,6 +102,7 @@ public sealed class ClaimService(
         var (normalizedPage, normalizedSize, skip) = Paging.Normalize(page, pageSize);
         var total = await query.CountAsync(ct);
         var items = await query.OrderByDescending(c => c.UpdatedAt).ThenByDescending(c => c.CreatedAt)
+            .ThenByDescending(c => c.ClaimNumber)
             .Skip(skip).Take(normalizedSize).ToListAsync(ct);
 
         return new PagedResult<CustomerClaimSummaryDto>
@@ -162,6 +163,11 @@ public sealed class ClaimService(
         if (request.ClaimedAmount <= 0)
         {
             throw new ApiException(StatusCodes.Status400BadRequest, "Claimed amount must be greater than zero.");
+        }
+
+        if (!HasAtMostTwoDecimals(request.ClaimedAmount))
+        {
+            throw new ApiException(StatusCodes.Status400BadRequest, "Claimed amount cannot have more than two decimal places.");
         }
 
         if (request.ClaimedAmount > policy.CoverageLimit)
@@ -413,6 +419,7 @@ public sealed class ClaimService(
         var (normalizedPage, normalizedSize, skip) = Paging.Normalize(page, pageSize);
         var total = await query.CountAsync(ct);
         var items = await query.OrderByDescending(c => c.UpdatedAt).ThenByDescending(c => c.CreatedAt)
+            .ThenByDescending(c => c.ClaimNumber)
             .Skip(skip).Take(normalizedSize).ToListAsync(ct);
 
         return new PagedResult<ClaimSummaryDto>
@@ -577,6 +584,11 @@ public sealed class ClaimService(
             throw new ApiException(StatusCodes.Status400BadRequest, "Recommended amount cannot be negative.");
         }
 
+        if (request.RecommendedAmount.HasValue && !HasAtMostTwoDecimals(request.RecommendedAmount.Value))
+        {
+            throw new ApiException(StatusCodes.Status400BadRequest, "Recommended amount cannot have more than two decimal places.");
+        }
+
         if (request.RecommendedAmount.HasValue && request.RecommendedAmount.Value > claim.ClaimedAmount)
         {
             throw new ApiException(StatusCodes.Status400BadRequest, "Recommended amount cannot exceed the claimed amount.");
@@ -714,6 +726,11 @@ public sealed class ClaimService(
             throw new ApiException(StatusCodes.Status400BadRequest, "Estimated reserve cannot exceed the claimed amount.");
         }
 
+        if (!HasAtMostTwoDecimals(request.EstimatedReserve))
+        {
+            throw new ApiException(StatusCodes.Status400BadRequest, "Estimated reserve cannot have more than two decimal places.");
+        }
+
         var reason = (request.Reason ?? string.Empty).Trim();
         if (reason.Length is < 3 or > 1000)
         {
@@ -768,6 +785,11 @@ public sealed class ClaimService(
         if (approvedAmount <= 0)
         {
             throw new ApiException(StatusCodes.Status400BadRequest, "Approved amount must be greater than zero.");
+        }
+
+        if (!HasAtMostTwoDecimals(approvedAmount))
+        {
+            throw new ApiException(StatusCodes.Status400BadRequest, "Approved amount cannot have more than two decimal places.");
         }
 
         if (approvedAmount > claim.ClaimedAmount)
@@ -922,6 +944,11 @@ public sealed class ClaimService(
             throw new ApiException(StatusCodes.Status400BadRequest, "Payment amount must be greater than zero.");
         }
 
+        if (!HasAtMostTwoDecimals(request.Amount))
+        {
+            throw new ApiException(StatusCodes.Status400BadRequest, "Payment amount cannot have more than two decimal places.");
+        }
+
         if (request.Amount > remaining)
         {
             throw new ApiException(StatusCodes.Status400BadRequest,
@@ -989,20 +1016,27 @@ public sealed class ClaimService(
 
         if (newRemaining <= 0)
         {
+            // Persist the final PaymentMade snapshot before closing the claim so the outbox
+            // sequences the vN payment event ahead of the vN+1 settlement event deterministically.
+            await using var transaction = await db.Database.BeginTransactionAsync(ct);
             db.OutboxEvents.Add(OutboxFactory.Create(claim, ClaimEventTypes.PaymentMade, now, nameof(ClaimStatus.PAID)));
+            await db.SaveChangesAsync(ct);
+
             claim.Status = ClaimStatus.SETTLED;
             claim.SettledAt = now;
             claim.Version++;
             db.ClaimActivities.Add(NewActivity(claim, ClaimStatus.PAID, ClaimStatus.SETTLED,
                 "Claim settled", "Full settlement completed and claim closed.", actor, timeline.AddTicks(1)));
             db.OutboxEvents.Add(OutboxFactory.Create(claim, ClaimEventTypes.ClaimSettled, now));
+            await db.SaveChangesAsync(ct);
+            await transaction.CommitAsync(ct);
         }
         else
         {
             db.OutboxEvents.Add(OutboxFactory.Create(claim, ClaimEventTypes.PaymentMade, now));
+            await db.SaveChangesAsync(ct);
         }
 
-        await db.SaveChangesAsync(ct);
         return await GetStaffClaimDetailInternalAsync(claimId, ct);
     }
 
@@ -1204,6 +1238,8 @@ public sealed class ClaimService(
         var configured = string.IsNullOrWhiteSpace(_storage.RootPath) ? "App_Data/uploads" : _storage.RootPath;
         return Path.IsPathRooted(configured) ? configured : Path.Combine(environment.ContentRootPath, configured);
     }
+
+    private static bool HasAtMostTwoDecimals(decimal value) => decimal.Round(value, 2) == value;
 
     private static ClaimActivity NewActivity(
         Claim claim, ClaimStatus? from, ClaimStatus to, string action, string? notes, ActorContext actor, DateTimeOffset now) => new()

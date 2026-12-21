@@ -167,6 +167,7 @@ public sealed class ManagerService(
         var (normalizedPage, normalizedSize, skip) = Paging.Normalize(page, pageSize);
         var total = await query.CountAsync(ct);
         var items = await query.OrderByDescending(c => c.UpdatedAt).ThenByDescending(c => c.CreatedAt)
+            .ThenByDescending(c => c.ClaimNumber)
             .Skip(skip).Take(normalizedSize).ToListAsync(ct);
 
         return new PagedResult<ClaimSummaryDto>
@@ -301,7 +302,9 @@ public sealed class ManagerService(
         var reserveMyr = MoneyConverter.ToReporting(claim.EstimatedReserve, claim.Currency, _fx);
         var approvedMyr = MoneyConverter.ToReporting(claim.ApprovedAmount, claim.Currency, _fx);
         var paidMyr = MoneyConverter.ToReporting(claim.TotalPaid, claim.Currency, _fx);
-        var exposureMyr = Math.Max(0m, reserveMyr - paidMyr);
+        // Convert the local outstanding exposure directly so dashboard/workload figures
+        // reconcile with ClaimMapper and the Exposure Worker projection.
+        var exposureMyr = MoneyConverter.ToReporting(claim.OutstandingExposure, claim.Currency, _fx);
         return new ClaimRow(claim, claimedMyr, reserveMyr, approvedMyr, paidMyr, exposureMyr);
     }
 
