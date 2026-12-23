@@ -1,0 +1,686 @@
+Build Chubb APAC – Insurance Claims Management MVP
+
+1. Project Objective
+
+Build a working Insurance Claims Management MVP for Chubb APAC, supporting motor and property insurance claims across six APAC markets.
+
+The platform replaces fragmented claim submissions through phone calls, emails, shared inboxes and spreadsheets with a centralised digital claims management system.
+
+The application must support three user roles:
+
+Customer (Claimant)
+Claims Officer
+Claims Manager (Supervisor)
+
+All three roles must access the same Angular application, with role-based dashboards, navigation and permissions.
+
+Important: Prioritise a functional end-to-end MVP over complex architecture or unnecessary features.
+
+Start with the backend because it establishes the business rules, data model and APIs. Ensure the frontend is also functional within the one-hour development window.
+
+2. Technology Stack
+Frontend: Angular + TypeScript + Angular Material
+Backend: C# ASP.NET Core Web API
+Database: PostgreSQL + Entity Framework Core
+Messaging: Apache Kafka
+Reliability: Transactional Outbox Pattern
+Authentication: JWT
+Testing: xUnit v3 (https://www.nuget.org/packages/xunit.v3)
+Development: Local installation without Docker
+
+Use a modular monolithic architecture for the Claims API and one lightweight .NET Exposure Worker.
+
+Avoid unnecessary microservices.
+
+3. Application Users and Permissions
+Role 1: Customer (Claimant)
+
+Customers must have an active insurance policy registered in the system before submitting a claim.
+
+For this MVP, policies should be pre-created and assigned to customers by an administrator or through seeded demo data.
+
+Do NOT build insurance purchasing, quotation generation, premium calculation or underwriting functionality.
+
+Customer features:
+
+Login and view profile.
+View active insurance policies.
+View motor insurance policies.
+View property insurance policies.
+Submit motor or property insurance claims.
+Select an eligible insurance policy when submitting a claim.
+Provide incident details, date and description.
+Upload supporting documents and photographs.
+View submitted claims.
+Track claim status and progress.
+Respond to requests for additional information.
+Upload additional supporting documents.
+View claim assessment updates.
+Receive approval or rejection decisions.
+View settlement and payment information.
+
+Customer business rules:
+
+A customer can have motor insurance, property insurance or both.
+Customers can only submit claims against their own policies.
+The selected policy must be active.
+The incident date must fall within the policy coverage period.
+The claim type must match the policy type.
+Customers cannot access other customers' policies or claims.
+Role 2: Claims Officer
+
+Claims Officers are responsible for processing and managing claims.
+
+Features:
+
+Login and view claims dashboard.
+View incoming claims queue.
+Pick up unassigned incoming claims.
+View assigned claims.
+Assign claims where authorised.
+Review customer and policy information.
+Review uploaded documents.
+Request additional information from customers.
+Assess claims and record assessment notes.
+Update estimated reserves for assigned claims.
+Approve or reject claims, subject to approval authority.
+Progress approved claims towards settlement.
+Record payments.
+Track outstanding claims assigned to them.
+View personal workload and claim processing performance.
+
+IMPORTANT – Claims Officer access restrictions:
+
+Claims Officers MUST NOT:
+
+Access the liability exposure dashboard.
+View consolidated outstanding liability exposure.
+View total company-wide or team-level financial exposure.
+Access exposure analytics or management financial reports.
+Access the Exposure API endpoints.
+View consolidated reserve and payment aggregations.
+
+Claims Officers may update reserves and record payments for individual claims as part of their operational responsibilities. However, they must not access consolidated liability exposure information.
+
+Do not display liability exposure navigation items or dashboards in the Claims Officer portal.
+
+Role 3: Claims Manager (Supervisor)
+
+Claims Managers are responsible for overseeing claims operations, team performance and financial exposure.
+
+Features:
+
+Login and view management dashboard.
+View all claims across permitted markets.
+Monitor incoming and outstanding claims.
+Assign and reassign claims to Claims Officers.
+Monitor individual Claims Officer workloads.
+Monitor team performance and productivity.
+View claims processing times.
+Identify overdue and pending claims.
+View total claimed amounts.
+View total estimated reserves.
+View total payments made.
+View outstanding liability exposure.
+View exposure by market, claim type and claim status.
+Review escalated and high-value claims.
+Oversee claim approvals, rejections and settlements.
+Generate operational and financial performance reports.
+
+Exclusive access:
+
+Only Claims Managers can access:
+
+Consolidated liability exposure dashboard.
+Total outstanding financial exposure.
+Consolidated reserve information.
+Consolidated payment information.
+Exposure analytics by market.
+Exposure analytics by claim type.
+Management-level financial reports.
+
+Enforce these permissions in the backend, not just through Angular navigation or route guards.
+
+4. Role Permission Matrix
+Feature	Customer	Claims Officer	Claims Manager
+Login and view profile	✓	✓	✓
+View own policies	✓		
+Submit claims	✓		
+Upload documents	✓	✓	✓
+Track claims	✓	✓	✓
+Review claim documents		✓	✓
+Assess claims		✓	✓
+Request information		✓	
+Update estimated reserves		✓	✓
+Approve/reject claims		✓*	✓
+Record payments		✓	
+Assign/reassign claims			✓
+View personal workload		✓	✓
+View team workload			✓
+View team performance			✓
+View liability exposure		NO	✓
+View consolidated reserves		NO	✓
+View financial exposure reports		NO	✓
+
+Subject to delegated approval authority.
+
+5. Business Requirements
+
+The platform supports motor and property insurance claims across six APAC markets.
+
+Use MYR as the reporting currency.
+
+Configure the following exchange rates:
+
+json
+{
+  "ReportingCurrency": "MYR",
+  "Rates": {
+    "MYR": 1.0,
+    "SGD": 0.3106,
+    "IDR": 4393,
+    "THB": 8.1537,
+    "PHP": 15.3178,
+    "VND": 6230
+  }
+}
+
+
+The rates represent:
+
+RM1 = SGD 0.3106
+RM1 = IDR 4393
+RM1 = THB 8.1537
+RM1 = PHP 15.3178
+RM1 = VND 6230
+
+Use configurable market and currency fields.
+
+Avoid unnecessary country-specific regulatory complexity.
+
+6. Core Domain Entities
+
+Implement the following entities:
+
+User – login credentials and role.
+Customer – customer profile.
+Policy – insurance policy belonging to a customer.
+Claim – submitted motor or property claim.
+ClaimDocument – supporting documents.
+ClaimAssessment – assessment history.
+ClaimsOfficer – assigned claims officer.
+ClaimPayment – settlement payments.
+ReserveHistory – reserve adjustments.
+OutboxEvent – unpublished Kafka events.
+Exposure – outstanding financial exposure per claim.
+
+Relationships:
+
+One Customer has many Policies.
+One Policy has many Claims.
+One Customer has many Claims.
+One Claim has many Documents.
+One Claim has many Assessments.
+One Claim can have multiple Payments.
+One Claim has reserve history.
+One Claims Officer can manage multiple Claims.
+
+Use PostgreSQL, UUIDs, foreign keys, decimal monetary types and appropriate database indexes.
+
+7. Backend Architecture
+
+Create:
+
+Claims API
+
+Authentication and authorisation.
+Customer and policy management.
+Claim submission and validation.
+Claim assignment.
+Claim assessment.
+Reserve management.
+Claim approval and rejection.
+Payment recording.
+Customer dashboard APIs.
+Claims Officer dashboard APIs.
+Claims Manager dashboard APIs.
+Manager-only exposure read APIs.
+Outbox event publishing.
+
+Exposure Worker
+
+Consume Kafka events.
+Maintain exposure information.
+Maintain exposure history.
+Prevent duplicate event processing.
+
+The Claims API owns all claim-related business operations.
+
+The Exposure Worker maintains its own PostgreSQL database.
+
+The Exposure Worker must not expose its database directly to Angular. Exposure information must be retrieved through authenticated Claims API endpoints restricted to Claims Managers.
+
+8. API and Authentication
+
+Implement JWT authentication and backend-enforced role-based authorisation.
+
+Suggested roles:
+
+text
+CUSTOMER
+CLAIMS_OFFICER
+CLAIMS_MANAGER
+
+
+Use versioned REST APIs under /api/v1.
+
+Authentication
+POST /api/v1/auth/login
+GET /api/v1/auth/me
+Customer APIs
+GET /api/v1/customers/me
+GET /api/v1/policies/my
+GET /api/v1/claims/my
+POST /api/v1/claims
+GET /api/v1/claims/{id}
+POST /api/v1/claims/{id}/documents
+POST /api/v1/claims/{id}/additional-information
+Claims Officer APIs
+GET /api/v1/claims/queue
+GET /api/v1/claims/assigned
+POST /api/v1/claims/{id}/pickup
+POST /api/v1/claims/{id}/assign
+POST /api/v1/claims/{id}/assess
+POST /api/v1/claims/{id}/request-information
+POST /api/v1/claims/{id}/reserve
+POST /api/v1/claims/{id}/approve
+POST /api/v1/claims/{id}/reject
+POST /api/v1/claims/{id}/payments
+Claims Manager APIs
+GET /api/v1/manager/dashboard
+GET /api/v1/manager/workload
+GET /api/v1/manager/performance
+GET /api/v1/manager/exposure
+GET /api/v1/manager/claims
+GET /api/v1/manager/exposure/history
+
+Critical authorisation requirement:
+
+All /api/v1/manager/* endpoints must require the CLAIMS_MANAGER role.
+
+Claims Officers and Customers must receive HTTP 403 Forbidden when attempting to access manager or exposure endpoints.
+
+Do not rely on hiding frontend elements as a security measure.
+
+Implement request validation, pagination and consistent error responses.
+
+Document APIs using Swagger/OpenAPI.
+
+9. Claim Workflow
+
+Implement the following claim lifecycle:
+
+text
+SUBMITTED
+    |
+    v
+NEW
+    |
+    v
+ASSIGNED
+    |
+    v
+UNDER_ASSESSMENT
+    |
+    +--------------------+
+    |                    |
+    v                    v
+PENDING_INFORMATION   ASSESSED
+    |                    |
+    v                    v
+CUSTOMER_RESPONDS    PENDING_APPROVAL
+    |                    |
+    +----> ASSESSMENT    |
+                         |
+                 +-------+-------+
+                 |               |
+                 v               v
+              APPROVED        REJECTED
+                 |
+                 v
+             SETTLEMENT
+                 |
+                 v
+               PAID
+                 |
+                 v
+              SETTLED
+
+
+Maintain claim activity history recording status changes, timestamps and the user responsible.
+
+Ensure customers can only see their own claims.
+
+10. Transactional Outbox and Kafka
+
+Implement the Transactional Outbox Pattern.
+
+Whenever a claim operation changes financial exposure:
+
+Update claim information in PostgreSQL.
+Insert the corresponding event into the Outbox table.
+Save both within the same transaction.
+Publish pending events through a .NET BackgroundService.
+Mark events as published after Kafka acknowledgement.
+Retry failed publishing attempts.
+
+Create a Kafka topic:
+
+claim-events
+
+Support these events:
+
+ClaimSubmitted
+ReserveChanged
+ClaimApproved
+ClaimRejected
+PaymentMade
+ClaimSettled
+
+Implement idempotent event consumption.
+
+Do not publish Kafka events directly inside the business transaction.
+
+11. Exposure Calculation
+
+The Exposure Worker consumes claim events and updates its exposure database.
+
+Use this simplified formula:
+
+text
+Outstanding Exposure =
+Current Reserve - Total Payments Made
+
+
+Track separately:
+
+Claimed amount.
+Estimated reserve.
+Approved amount.
+Total payments made.
+Outstanding exposure.
+
+Support exposure aggregation by:
+
+Market.
+Claim type.
+Claim status.
+Individual claim.
+Reporting currency.
+
+Display the last successful exposure update timestamp because Kafka processing is asynchronous.
+
+Access restriction:
+
+Exposure information is strictly for Claims Managers.
+
+Claims Officers can update reserves and payments for individual claims but cannot retrieve or view the consolidated exposure projection.
+
+Customers cannot access exposure information.
+
+12. Angular Frontend
+
+Build one Angular application with three separate role-based portals.
+
+Use:
+
+Angular Material.
+Lazy-loaded routes.
+Reactive forms.
+JWT authentication interceptor.
+Role-based route guards.
+Shared components.
+Responsive layouts.
+REST APIs for all backend communication.
+Customer Portal
+
+Screens:
+
+Customer Dashboard.
+My Profile.
+My Insurance Policies.
+Submit Claim.
+My Claims.
+Claim Details.
+Upload Documents.
+Respond to Information Requests.
+
+Dashboard metrics:
+
+Active policies.
+Total submitted claims.
+Claims under assessment.
+Claims requiring additional information.
+Approved claims.
+Rejected claims.
+Claims Officer Portal
+
+Screens:
+
+Claims Officer Dashboard.
+Incoming Claims Queue.
+Assigned Claims.
+Claim Details.
+Document Review.
+Claim Assessment.
+Reserve Management.
+Approve/Reject Claims.
+Payment Recording.
+
+Dashboard metrics:
+
+Total assigned claims.
+New claims.
+Claims under assessment.
+Pending documents.
+Pending approval.
+Overdue claims.
+High-value claims.
+
+Provide filtering by status, priority, claim type, date and assigned officer.
+
+Claims Officer UI restrictions:
+
+Do NOT display a liability exposure dashboard.
+Do NOT display consolidated exposure figures.
+Do NOT display management-level financial analytics.
+Do NOT provide navigation links to manager pages.
+Do NOT call manager exposure APIs.
+
+Claims Officers should only see financial information necessary to process individual claims.
+
+Claims Manager Portal
+
+Screens:
+
+Management Dashboard.
+All Claims.
+Claims Assignment.
+Team Workload.
+Staff Performance.
+Outstanding Liability Exposure.
+Claims Analytics.
+Exposure History.
+
+Dashboard metrics:
+
+Total claims.
+New claims.
+Outstanding claims.
+Claims pending approval.
+Overdue claims.
+Total claimed amounts.
+Total estimated reserves.
+Total payments.
+Outstanding liability exposure.
+Average claims processing time.
+
+Provide charts for:
+
+Claims by status.
+Claims by market.
+Motor versus property claims.
+Team workload distribution.
+Claims processing performance.
+Outstanding exposure trends.
+
+Claims Manager is the ONLY role that can access liability exposure information and consolidated financial reports.
+
+13. Testing
+
+Use xUnit v3.
+
+Prioritise tests for:
+
+JWT authentication.
+Backend role authorisation.
+Customer policy ownership validation.
+Policy coverage period validation.
+Motor and property claim submission.
+Claim assignment.
+Claim approval and rejection.
+Reserve updates.
+Payment processing.
+Exposure calculations.
+Transactional Outbox publishing.
+Kafka duplicate event handling.
+Mandatory Role Permission Tests
+
+Test the following:
+
+Test	Expected Result
+Customer accesses own claims	HTTP 200
+Customer accesses another customer's claims	HTTP 403 or 404
+Claims Officer accesses assigned claims	HTTP 200
+Claims Officer accesses manager dashboard	HTTP 403
+Claims Officer accesses exposure API	HTTP 403
+Claims Officer accesses exposure history	HTTP 403
+Claims Manager accesses manager dashboard	HTTP 200
+Claims Manager accesses exposure API	HTTP 200
+Claims Manager accesses team workload	HTTP 200
+Unauthenticated user accesses protected API	HTTP 401
+
+Include sample customers, policies, claims, officers and managers.
+
+Provide working demo credentials for all three roles.
+
+14. Local Development
+
+Do NOT use Docker or Docker Compose.
+
+Run all components locally.
+
+Provide setup instructions for:
+
+Angular using ng serve.
+ASP.NET Core API using dotnet run.
+.NET Exposure Worker using dotnet run.
+PostgreSQL local installation.
+Apache Kafka local installation.
+
+Include:
+
+Database creation scripts.
+EF Core migrations.
+Development connection strings.
+Kafka configuration.
+Seeded demo data.
+Sample login credentials.
+README with startup instructions.
+15. One-Hour Implementation Priorities
+
+Time is limited to approximately one hour.
+
+Prioritise features in this order.
+
+Phase 1 – Foundation (0–10 minutes)
+
+Project structure.
+PostgreSQL database.
+Core entities.
+JWT authentication.
+Three user roles.
+Seeded demo users and policies.
+
+Phase 2 – Backend (10–25 minutes)
+
+Policy APIs.
+Claim submission.
+Claim retrieval.
+Claim assignment.
+Claim assessment.
+Claim approval/rejection.
+Reserve and payment operations.
+Backend role authorisation.
+Manager-only exposure API authorisation.
+
+Phase 3 – Angular (25–40 minutes)
+
+Login page.
+Role-based navigation.
+Customer dashboard and claim submission.
+Claims Officer dashboard and claims queue.
+Claims Manager dashboard and workload overview.
+Manager-only exposure dashboard.
+Connect frontend to real APIs.
+
+Phase 4 – Messaging and Exposure (40–50 minutes)
+
+Transactional Outbox.
+Kafka event publishing.
+Exposure Worker.
+Basic exposure aggregation.
+
+Phase 5 – Testing and Verification (50–60 minutes)
+
+Build all projects.
+Run database migrations.
+Verify all three login roles.
+Test customer claim submission.
+Test officer assessment and approval.
+Verify Claims Officer cannot access liability exposure.
+Verify Claims Manager can access liability exposure.
+Verify exposure updates.
+Fix critical errors.
+
+If time becomes insufficient, prioritise a fully working customer-to-officer-to-manager workflow. Kafka and advanced analytics should be implemented in a simplified but functional form rather than sacrificing the core claim lifecycle.
+
+Do not generate extensive boilerplate or spend time on unnecessary abstractions.
+
+16. Final Implementation Instructions
+
+Generate actual working code, not pseudocode or mock-only screens.
+
+Important requirements:
+
+All three roles must work.
+All three roles must use the same Angular application.
+All data must persist in PostgreSQL.
+Customers must have policies before submitting claims.
+Claims must be linked to valid policies.
+Backend permissions must enforce role restrictions.
+Claims Officers must be able to process real claims.
+Claims Officers must NOT have access to liability exposure information.
+Claims Managers must have exclusive access to consolidated liability exposure.
+Dashboards must retrieve actual backend data.
+Kafka must only be used for asynchronous exposure updates.
+No Docker.
+No hardcoded frontend-only business data presented as real records.
+
+Start by showing the architecture diagram and project structure.
+
+Then implement the application incrementally.
+
+After each phase, build and verify the application before proceeding.
+
+Final objective: Deliver a working Chubb APAC Claims Management MVP that demonstrates the complete journey from customer policy verification and claim submission to officer assessment, management oversight and supervisor-only liability exposure monitoring.

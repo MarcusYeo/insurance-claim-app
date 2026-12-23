@@ -1,0 +1,41 @@
+18m44s
+You're right on both counts. I'll verify the exact code paths and documentation wording before changing anything.
+The live API and Worker processes are locking the build outputs. I'll stop them, run the suite, then restart them.
+I fixed the unambiguous issue and corrected the inaccurate documentation. The approval behavior requires a business decision before I modify the code, as enforcing the recommendation would introduce a rule that is not currently specified.
+Understood. I'll implement officer-bound approval with audited manager overrides and a manager ceiling.
+Both issues have been addressed.
+
+**1. MoneyConverter Performance Issue**
+- `GetRate()` no longer copies the `Dictionary` on every call. It now uses `ReadOnlySpan<char>` to perform a case-insensitive lookup directly on the configuration keys, resulting in zero additional allocations.
+- A new regression test, `MoneyConverter_GetRate_Uses_CaseInsensitive_Lookup_Without_Copying_Rates`, has been added. It covers mixed-case inputs, whitespace, unknown currencies, and non-positive exchange rates.
+
+**2. Approval Based on Assessment Recommendations**
+Implemented according to your confirmed rules:
+- Approvals require a **positive assessment recommendation**; otherwise, a `400` error is returned.
+- Standard approvers (Officers) cannot approve an amount **exceeding the assessment recommendation** (resulting in a `403` error); they remain subject to their individual `ApprovalLimitMyr` constraints.
+- Claims Managers may override the recommendation, but they must provide a non-empty `notes` field as justification; otherwise, a `400` error is returned.
+- Manager approvals are capped by a new configuration setting, `Authorization:ManagerApprovalLimitMyr` (default: **1,000,000 MYR**); exceeding this limit results in a `403` error.
+- All overrides—including the original recommendation, the approved amount, and the justification—are logged in `claim_assessments.AssessmentNotes` and `claim_activities.Notes`. No changes to the database schema are required.
+
+Four new regression tests have been added: approval without a recommendation, an Officer exceeding the recommended amount, a Manager override requiring justification and logging, and a Manager exceeding the maximum approval limit. In the test report, item A-05 has been marked as **Resolved**, and a new section (§11) for change records has been added. An incorrect statement—previously claiming that "approvals require a valid recommendation"—has been updated to accurately reflect the current implementation.
+
+**Verification Results**
+- `dotnet test`: **106/106 passed, 0 failed**
+- Browser E2E: Full workflow passed; `ERROR_COUNT=0`. The final state for the client is `Settled`, with the payment reference number, attachments, and approved amount all correctly displayed.
+- Resolved an issue in the E2E scripts where the use of a hardcoded payment reference number caused failures during repeated test runs; the scripts now generate a unique reference number for each execution.
+
+**Key Modified Files**
+- `backend/src/Chubb.Contracts/ExchangeRates.cs`
+- `backend/src/Chubb.Claims.Api/Services/ClaimService.cs`
+- `backend/src/Chubb.Claims.Api/Auth/Options.cs`
+- `backend/src/Chubb.Claims.Api/Program.cs`
+- `backend/src/Chubb.Claims.Api/appsettings.json`
+- `backend/tests/Chubb.Claims.Tests/ExposureAndOutboxTests.cs`
+- `backend/tests/Chubb.Claims.Tests/Sprint1LifecycleTests.cs`
+- `docs/API-DOCUMENTATION.md`
+- `docs/SYSTEM-ARCHITECTURE.md`
+- `docs/BUSINESS_TESTING_REPORT.md`
+- `README.md`
+- `.local/pw/e2e-ui.mjs`
+
+There are no changes to the database schema. The API and Exposure Worker have been restarted, and all services are currently operating as expected.

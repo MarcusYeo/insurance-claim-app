@@ -621,6 +621,308 @@ Returns `ExposureHistoryResponseDto` with a daily `trend` (latest snapshot per c
 }
 ```
 
+### 5.6 Worked Example — Approve a Claim (`POST /api/v1/claims/{id}/approve`)
+
+This endpoint is used as the worked example because it exercises the API's main concerns in one call: JWT authentication, role authorization, assigned-officer ownership, delegated authority in MYR, business validation, a state transition, and an outbox event.
+
+#### Endpoint facts
+
+| Item | Value |
+|---|---|
+| Method and path | `POST /api/v1/claims/{id}/approve` |
+| Controller action | `ClaimsController.Approve` → `ClaimService.ApproveClaimAsync` |
+| Authentication | `Authorization: Bearer <accessToken>` |
+| Allowed roles | `CLAIMS_OFFICER` (assigned officer only) and `CLAIMS_MANAGER` (any claim) |
+| Request content type | `application/json` |
+| Success response | `200 OK` with `ClaimDetailDto` |
+| Idempotent | No. A second approval returns `409` because the claim is no longer in an approvable status |
+| Side effects | Status becomes `APPROVED`; `EstimatedReserve` is set to the approved amount; `Version` increments; a `ClaimApproved` outbox row is written in the same transaction; a `ClaimAssessment` with decision `Approved` and a `ClaimActivity` are appended |
+
+#### Path parameter
+
+| Name | Type | Required | Description |
+|---|---|---|---|
+| `id` | GUID | Yes | Claim identifier. Must be in status `UNDER_ASSESSMENT`, `ASSESSED` or `PENDING_APPROVAL` |
+
+#### Request body schema
+
+| Field | Type | Required | Rules |
+|---|---|---|---|
+| `approvedAmount` | number (decimal), nullable | No | Defaults to the latest positive assessment recommendation when omitted or `null`. Must be `> 0`, at most 2 decimal places, and `<= ClaimedAmount`. An officer cannot exceed the latest recommendation; a manager may override it only with a justification. Converted to MYR, the amount must not exceed the officer's `ApprovalLimitMyr` or the manager ceiling `Authorization:ManagerApprovalLimitMyr` (default `1,000,000.00` MYR) |
+| `notes` | string, nullable | Conditionally | Optional in the normal case; max 2000 characters. Required when `approvedAmount` is greater than the recommendation (manager override). Stored in the assessment note and activity timeline |
+
+Example request (officer approving at the assessed recommendation):
+
+```http
+POST /api/v1/claims/8c9f0000-0000-0000-0000-000000000001/approve HTTP/1.1
+Host: localhost:5080
+Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...
+Content-Type: application/json
+
+{
+  "approvedAmount": 6500.00,
+  "notes": "Approved within delegated authority."
+}
+```
+
+#### Response schema (`200 OK`)
+
+The full `ClaimDetailDto` is defined in §7. Fields that matter for this call:
+
+| Field | Type | Example | Meaning |
+|---|---|---|---|
+| `id`, `claimNumber` | GUID, string | `8c9f…`, `CLM-2026-ED794F2F` | Claim identity |
+| `status` | enum string | `APPROVED` | New status after approval |
+| `claimedAmount`, `estimatedReserve`, `approvedAmount`, `totalPaid` | decimal | `18500.00`, `6500.00`, `6500.00`, `0.00` | Local-currency financials; reserve now equals the approved amount |
+| `claimedAmountMyr`, `estimatedReserveMyr`, `approvedAmountMyr`, `totalPaidMyr`, `outstandingExposureMyr` | decimal | `18500.00`, `6500.00`, `6500.00`, `0.00`, `6500.00` | MYR reporting values; `OutstandingExposure = max(0, EstimatedReserve − TotalPaid)` |
+| `version` | int | `2` | Incremented by the approval; the `ClaimApproved` event carries this version |
+| `approvedAt`, `approvedByUserId` | DateTimeOffset, GUID | `2026-12-22T08:12:00+00:00`, `…` | Decision audit fields |
+| `assessments[]` | array | one `Approved` row | Latest entry has `decision: "Approved"` and the audit note |
+| `activities[]` | array | one `Claim approved` row | Timeline entry with actor, amount and notes |
+
+Abbreviated `200` response:
+
+```json
+{
+  "id": "8c9f0000-0000-0000-0000-000000000001",
+  "claimNumber": "CLM-2026-ED794F2F",
+  "claimType": "MOTOR",
+  "market": "MY",
+  "currency": "MYR",
+  "incidentDate": "2026-12-10",
+  "description": "Rear-end collision at the Federal Highway exit during heavy rain.",
+  "claimedAmount": 18500.00,
+  "claimedAmountMyr": 18500.00,
+  "estimatedReserve": 6500.00,
+  "estimatedReserveMyr": 6500.00,
+  "approvedAmount": 6500.00,
+  "approvedAmountMyr": 6500.00,
+  "totalPaid": 0.00,
+  "totalPaidMyr": 0.00,
+  "outstandingExposure": 6500.00,
+  "outstandingExposureMyr": 6500.00,
+  "status": "APPROVED",
+  "priority": "MEDIUM",
+  "customerId": "11111111-1111-1111-1111-111111111111",
+  "customerName": "Aisha Rahman",
+  "policyId": "22222222-2222-2222-2222-222222222222",
+  "policyNumber": "MY-MOT-2026-001",
+  "assignedOfficerId": "44444444-4444-4444-4444-444444444444",
+  "assignedOfficerName": "Daniel Lim",
+  "createdAt": "2026-12-11T03:15:00+00:00",
+  "updatedAt": "2026-12-22T08:12:00+00:00",
+  "assignedAt": "2026-12-11T05:00:00+00:00",
+  "isOverdue": false,
+  "daysOpen": 11,
+  "customer": {
+    "id": "11111111-1111-1111-1111-111111111111",
+    "fullName": "Aisha Rahman",
+    "email": "aisha.rahman@example.com",
+    "phone": "+60 12-338 4821",
+    "market": "MY"
+  },
+  "policy": {
+    "id": "22222222-2222-2222-2222-222222222222",
+    "policyNumber": "MY-MOT-2026-001",
+    "policyType": "MOTOR",
+    "productName": "Chubb Motor Comprehensive",
+    "market": "MY",
+    "currency": "MYR",
+    "riskDescription": "2024 Honda City 1.5 V — registration WXY 4821, Petaling Jaya",
+    "coverageLimit": 120000.00,
+    "coverageLimitMyr": 120000.00,
+    "excess": 1000.00,
+    "startDate": "2026-06-23",
+    "endDate": "2027-06-23",
+    "isActive": true,
+    "isCurrentlyActive": true,
+    "status": "ACTIVE",
+    "claimsCount": 2
+  },
+  "documents": [],
+  "assessments": [
+    {
+      "id": "66666666-6666-6666-6666-666666666666",
+      "assessorName": "Daniel Lim",
+      "assessmentNotes": "Approved within delegated authority.",
+      "recommendedAmount": 6500.00,
+      "decision": "Approved",
+      "createdAt": "2026-12-22T08:12:00+00:00"
+    }
+  ],
+  "payments": [],
+  "reserveHistory": [],
+  "activities": [
+    {
+      "id": "77777777-7777-7777-7777-777777777777",
+      "fromStatus": "PENDING_APPROVAL",
+      "toStatus": "APPROVED",
+      "action": "Claim approved",
+      "notes": "Approved amount: 6,500.00 MYR (6,500.00 MYR). Approved within delegated authority.",
+      "performedByName": "Daniel Lim",
+      "createdAt": "2026-12-22T08:12:00+00:00"
+    }
+  ],
+  "infoRequestMessage": null,
+  "infoRequestedAt": null,
+  "customerResponseMessage": null,
+  "customerRespondedAt": null,
+  "approvedAt": "2026-12-22T08:12:00+00:00",
+  "approvedByUserId": "55555555-5555-5555-5555-555555555555",
+  "rejectedAt": null,
+  "rejectionReason": null,
+  "settledAt": null,
+  "version": 2
+}
+```
+
+#### Error cases
+
+All errors use `application/problem+json` (see §3.3). The most relevant cases for this endpoint:
+
+| Status | When it happens | Example `detail` |
+|---|---|---|
+| `400 Bad Request` | `approvedAmount <= 0`, more than 2 decimals, or greater than `claimedAmount` | `"Approved amount cannot exceed the claimed amount."` |
+| `400 Bad Request` | No positive assessment recommendation exists | `"A positive assessment recommendation is required before a claim can be approved."` |
+| `400 Bad Request` | Manager overrides the recommendation without `notes` | `"A justification is required when approving above the assessment recommendation."` |
+| `400 Bad Request` | `notes` exceeds 2000 characters (or the assembled audit note exceeds it) | `"Approval notes cannot exceed 2000 characters."` |
+| `400 Bad Request` | Malformed JSON or wrong type for a field | Validation problem details with an `errors` object |
+| `401 Unauthorized` | Missing, malformed, tampered or expired JWT | `"Authentication is required to access this resource."` |
+| `403 Forbidden` | Caller is a `CUSTOMER` | `"You do not have permission to access this resource."` |
+| `403 Forbidden` | Officer is not the assigned officer | `"Only the assigned claims officer or a claims manager can perform this action."` |
+| `403 Forbidden` | Officer's amount exceeds the assessment recommendation | `"Approval amount of 7,000.00 MYR exceeds the assessment recommendation of 6,500.00 MYR. Escalate to a Claims Manager."` |
+| `403 Forbidden` | Officer's amount exceeds their delegated MYR limit after FX conversion | `"Approval amount of 50,000.00 MYR exceeds your delegated authority of 25,000.00 MYR. Escalate to a Claims Manager."` |
+| `403 Forbidden` | Manager's amount exceeds `Authorization:ManagerApprovalLimitMyr` | `"Approval amount of 1,200,000.00 MYR exceeds the manager approval limit of 1,000,000.00 MYR."` |
+| `404 Not Found` | Claim ID does not exist | `"Claim not found."` |
+| `409 Conflict` | Claim status is not `UNDER_ASSESSMENT`, `ASSESSED` or `PENDING_APPROVAL` (for example `NEW`, `PENDING_INFORMATION`, `APPROVED`, `REJECTED`, `SETTLED`) | `"Claim must be under assessment or pending approval before it can be approved. Current status: PENDING_INFORMATION."` |
+| `409 Conflict` | Another request changed the claim concurrently (`xmin` row version) | `"This claim was modified by another operation. Refresh the claim and try again."` |
+| `500 Internal Server Error` | Unexpected failure; logged with a `traceId` returned in the body | `"An unexpected error occurred. Please try again or contact support."` |
+
+Example `403` response (officer above delegated limit):
+
+```json
+{
+  "type": "about:blank",
+  "title": "Forbidden",
+  "status": 403,
+  "detail": "Approval amount of 50,000.00 MYR exceeds your delegated authority of 25,000.00 MYR. Escalate to a Claims Manager.",
+  "instance": "/api/v1/claims/8c9f0000-0000-0000-0000-000000000001/approve",
+  "traceId": "0HNN1234567890:00000002"
+}
+```
+
+#### curl snippet
+
+```bash
+BASE="http://localhost:5080/api/v1"
+
+# 1. Sign in as an officer and capture the token (requires jq; alternatively copy accessToken from the JSON response)
+TOKEN=$(curl -s -X POST "$BASE/auth/login" \
+  -H "Content-Type: application/json" \
+  -d '{"email":"daniel.lim@chubb.com","password":"Officer@123"}' | jq -r '.accessToken')
+
+# 2. Find a PENDING_APPROVAL claim assigned to that officer
+CLAIM_ID=$(curl -s "$BASE/claims/assigned?status=PENDING_APPROVAL&pageSize=1" \
+  -H "Authorization: Bearer $TOKEN" | jq -r '.items[0].id')
+
+# 3. Approve it at the assessed recommendation
+curl -i -X POST "$BASE/claims/$CLAIM_ID/approve" \
+  -H "Authorization: Bearer $TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{"approvedAmount": 6500.00, "notes": "Approved within delegated authority."}'
+```
+
+Windows PowerShell equivalent:
+
+```powershell
+$base = 'http://localhost:5080/api/v1'
+$login = Invoke-RestMethod -Method Post -Uri "$base/auth/login" -ContentType 'application/json' `
+  -Body '{"email":"daniel.lim@chubb.com","password":"Officer@123"}'
+$headers = @{ Authorization = "Bearer $($login.accessToken)" }
+$claimId = (Invoke-RestMethod -Uri "$base/claims/assigned?status=PENDING_APPROVAL&pageSize=1" -Headers $headers).items[0].id
+$body = @{ approvedAmount = 6500.00; notes = 'Approved within delegated authority.' } | ConvertTo-Json
+Invoke-RestMethod -Method Post -Uri "$base/claims/$claimId/approve" -Headers $headers -ContentType 'application/json' -Body $body
+```
+
+#### Postman snippet
+
+**Option A — raw HTTP request** (paste into a `.http` file or use as a reference):
+
+```http
+POST {{baseUrl}}/claims/{{claimId}}/approve HTTP/1.1
+Host: localhost:5080
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "approvedAmount": 6500.00,
+  "notes": "Approved within delegated authority."
+}
+```
+
+**Option B — importable Postman Collection v2.1** (save as `chubb-approve.postman_collection.json`, import into Postman, run `Login` first; it stores `token` automatically, then set `claimId` and run `Approve claim`):
+
+```json
+{
+  "info": {
+    "name": "Chubb Claims — Approve Claim Example",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:5080/api/v1" },
+    { "key": "token", "value": "" },
+    { "key": "claimId", "value": "8c9f0000-0000-0000-0000-000000000001" }
+  ],
+  "item": [
+    {
+      "name": "Login (officer)",
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"email\":\"daniel.lim@chubb.com\",\"password\":\"Officer@123\"}"
+        },
+        "url": { "raw": "{{baseUrl}}/auth/login", "host": ["{{baseUrl}}"], "path": ["auth", "login"] }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const body = pm.response.json();",
+              "pm.collectionVariables.set('token', body.accessToken);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Approve claim",
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" },
+          { "key": "Authorization", "value": "Bearer {{token}}" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"approvedAmount\":6500.00,\"notes\":\"Approved within delegated authority.\"}"
+        },
+        "url": {
+          "raw": "{{baseUrl}}/claims/{{claimId}}/approve",
+          "host": ["{{baseUrl}}"],
+          "path": ["claims", "{{claimId}}", "approve"]
+        }
+      }
+    }
+  ]
+}
+```
+
+> **Tip:** the same request can be exercised from Swagger UI (`http://localhost:5080/swagger`) by calling `POST /api/v1/auth/login`, copying `accessToken`, clicking **Authorize**, and then calling `POST /api/v1/claims/{id}/approve`.
+
 ---
 
 ## 6. Claims Lifecycle and API Workflow

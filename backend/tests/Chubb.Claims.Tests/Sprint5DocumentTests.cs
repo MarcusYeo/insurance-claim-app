@@ -14,7 +14,7 @@ public sealed class Sprint5DocumentTests(ApiFixture fixture)
     private static byte[] Pdf(string text) => Encoding.UTF8.GetBytes($"%PDF-1.4\n{text}\n%%EOF");
 
     [Fact]
-    public async Task Upload_Validates_Empty_Disallowed_Oversize_And_Long_File_Names_And_Normalises_Document_Type()
+    public async Task Given_InvalidUploadInputs_When_DocumentIsUploaded_Then_ValidationAppliesAndDocumentTypeIsNormalised()
     {
         using var customer = await TestHelpers.CustomerClientAsync(fixture);
         using var officer = await TestHelpers.OfficerClientAsync(fixture);
@@ -68,7 +68,7 @@ public sealed class Sprint5DocumentTests(ApiFixture fixture)
     }
 
     [Fact]
-    public async Task Upload_And_Download_Round_Trip_Preserves_Bytes_Content_Type_File_Name_And_Disposition()
+    public async Task Given_UploadedDocument_When_Downloaded_Then_BytesContentTypeFileNameAndDispositionArePreserved()
     {
         using var customer = await TestHelpers.CustomerClientAsync(fixture);
         using var officer = await TestHelpers.OfficerClientAsync(fixture);
@@ -102,7 +102,7 @@ public sealed class Sprint5DocumentTests(ApiFixture fixture)
     }
 
     [Fact]
-    public async Task Upload_With_Path_Traversal_File_Name_Is_Sanitised_And_Stored_Inside_Claim_Directory()
+    public async Task Given_PathTraversalFileName_When_DocumentIsUploaded_Then_NameIsSanitisedAndStoredInsideClaimDirectory()
     {
         using var customer = await TestHelpers.CustomerClientAsync(fixture);
         var policy = await TestHelpers.ActivePolicyAsync(customer, "MOTOR");
@@ -135,7 +135,7 @@ public sealed class Sprint5DocumentTests(ApiFixture fixture)
     }
 
     [Fact]
-    public async Task Closed_Claim_Blocks_Customer_Uploads_But_Keeps_Existing_Documents_Downloadable()
+    public async Task Given_ClosedClaim_When_CustomerUploadsOrDownloads_Then_NewUploadsAreBlockedAndExistingDocumentsRemainDownloadable()
     {
         using var customer = await TestHelpers.CustomerClientAsync(fixture);
         using var officer = await TestHelpers.OfficerClientAsync(fixture);
@@ -163,7 +163,7 @@ public sealed class Sprint5DocumentTests(ApiFixture fixture)
     }
 
     [Fact]
-    public async Task Customer_Information_Request_Flow_Is_Visible_With_Request_Response_Timeline_And_Upload()
+    public async Task Given_ClaimWithInformationRequest_When_CustomerRespondsAndUploads_Then_FlowIsVisibleInTimeline()
     {
         using var customer = await TestHelpers.CustomerClientAsync(fixture);
         using var officer = await TestHelpers.OfficerClientAsync(fixture);
@@ -211,7 +211,7 @@ public sealed class Sprint5DocumentTests(ApiFixture fixture)
     }
 
     [Fact]
-    public async Task Customer_Views_Never_Expose_Reserve_Outstanding_Exposure_Or_Reserve_History()
+    public async Task Given_CustomerClaimViews_When_Serialized_Then_ReserveExposureAndReserveHistoryAreAbsent()
     {
         using var customer = await TestHelpers.CustomerClientAsync(fixture);
         using var officer = await TestHelpers.OfficerClientAsync(fixture);
@@ -245,7 +245,7 @@ public sealed class Sprint5DocumentTests(ApiFixture fixture)
     }
 
     [Fact]
-    public async Task Download_Returns_404_When_Physical_Document_Content_Is_Missing()
+    public async Task Given_DocumentMetadataWithoutFile_When_Downloaded_Then_Returns404()
     {
         using var customer = await TestHelpers.CustomerClientAsync(fixture);
         var policy = await TestHelpers.ActivePolicyAsync(customer, "MOTOR");

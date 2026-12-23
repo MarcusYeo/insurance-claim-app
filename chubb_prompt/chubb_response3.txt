@@ -1,0 +1,4 @@
+4m52s
+I'll inspect the actual implementation first, then generate and verify the three requested documents.
+Implementation inspection is complete. I found 30 controller endpoints plus `/health`, 11 domain tables in `chubb_claims`, and 3 projection tables in `chubb_exposure`. I'll now write the three documents.
+Documents are written. I'll now verify endpoints, database columns, and Mermaid syntax against the implementation.

@@ -9,7 +9,7 @@ namespace Chubb.Claims.Tests;
 public sealed class AuthAndRoleTests(ApiFixture fixture)
 {
     [Fact]
-    public async Task Unauthenticated_User_Accessing_Protected_Api_Returns_401()
+    public async Task Given_UnauthenticatedUser_When_AccessingProtectedApi_Then_Returns401()
     {
         using var client = fixture.Factory.CreateClient();
         foreach (var path in new[]
@@ -28,7 +28,7 @@ public sealed class AuthAndRoleTests(ApiFixture fixture)
     [InlineData(TestHelpers.CustomerEmail, TestHelpers.CustomerPassword, "CUSTOMER")]
     [InlineData(TestHelpers.OfficerEmail, TestHelpers.OfficerPassword, "CLAIMS_OFFICER")]
     [InlineData(TestHelpers.ManagerEmail, TestHelpers.ManagerPassword, "CLAIMS_MANAGER")]
-    public async Task Login_With_Valid_Credentials_Returns_Jwt_And_Profile(string email, string password, string expectedRole)
+    public async Task Given_ValidCredentials_When_LoggingIn_Then_ReturnsJwtAndProfile(string email, string password, string expectedRole)
     {
         var login = await TestHelpers.LoginAsync(fixture, email, password);
         Assert.False(string.IsNullOrWhiteSpace(login.AccessToken));
@@ -44,7 +44,7 @@ public sealed class AuthAndRoleTests(ApiFixture fixture)
     }
 
     [Fact]
-    public async Task Login_With_Invalid_Password_Returns_401()
+    public async Task Given_InvalidPassword_When_LoggingIn_Then_Returns401()
     {
         using var client = fixture.Factory.CreateClient();
         var response = await client.PostAsJsonAsync("/api/v1/auth/login", new { email = TestHelpers.CustomerEmail, password = "wrong-password" });
@@ -53,7 +53,7 @@ public sealed class AuthAndRoleTests(ApiFixture fixture)
     }
 
     [Fact]
-    public async Task Protected_Api_With_Tampered_Jwt_Returns_401()
+    public async Task Given_TamperedJwt_When_AccessingProtectedApi_Then_Returns401()
     {
         var login = await TestHelpers.LoginAsync(fixture, TestHelpers.CustomerEmail, TestHelpers.CustomerPassword);
         using var client = TestHelpers.ClientWithToken(fixture, login.AccessToken + "tampered");
@@ -62,7 +62,7 @@ public sealed class AuthAndRoleTests(ApiFixture fixture)
     }
 
     [Fact]
-    public async Task Customer_Accesses_Own_Claims_Returns_200()
+    public async Task Given_Customer_When_AccessingOwnClaims_Then_Returns200()
     {
         using var customer = await TestHelpers.CustomerClientAsync(fixture);
         var myClaims = await customer.GetFromJsonAsync<PagedResult<CustomerClaimSummaryDto>>("/api/v1/claims/my?pageSize=50", TestHelpers.Json);
@@ -75,7 +75,7 @@ public sealed class AuthAndRoleTests(ApiFixture fixture)
     }
 
     [Fact]
-    public async Task Customer_Accesses_Another_Customers_Claim_Returns_404()
+    public async Task Given_Customer_When_AccessingAnotherCustomersClaim_Then_Returns404()
     {
         using var otherCustomer = await TestHelpers.OtherCustomerClientAsync(fixture);
         var otherClaims = await otherCustomer.GetFromJsonAsync<PagedResult<CustomerClaimSummaryDto>>("/api/v1/claims/my", TestHelpers.Json);
@@ -88,7 +88,7 @@ public sealed class AuthAndRoleTests(ApiFixture fixture)
     }
 
     [Fact]
-    public async Task ClaimsOfficer_Accesses_Assigned_Claims_Returns_200()
+    public async Task Given_ClaimsOfficer_When_AccessingAssignedClaims_Then_Returns200()
     {
         using var officer = await TestHelpers.OfficerClientAsync(fixture);
         var assigned = await officer.GetFromJsonAsync<PagedResult<ClaimSummaryDto>>("/api/v1/claims/assigned?pageSize=50", TestHelpers.Json);
@@ -104,7 +104,7 @@ public sealed class AuthAndRoleTests(ApiFixture fixture)
     }
 
     [Fact]
-    public async Task ClaimsOfficer_Accesses_Manager_Dashboard_Returns_403()
+    public async Task Given_ClaimsOfficer_When_AccessingManagerDashboard_Then_Returns403()
     {
         using var officer = await TestHelpers.OfficerClientAsync(fixture);
         var response = await officer.GetAsync("/api/v1/manager/dashboard");
@@ -113,7 +113,7 @@ public sealed class AuthAndRoleTests(ApiFixture fixture)
     }
 
     [Fact]
-    public async Task ClaimsOfficer_Accesses_Exposure_Api_Returns_403()
+    public async Task Given_ClaimsOfficer_When_AccessingExposureApi_Then_Returns403()
     {
         using var officer = await TestHelpers.OfficerClientAsync(fixture);
         var response = await officer.GetAsync("/api/v1/manager/exposure");
@@ -121,7 +121,7 @@ public sealed class AuthAndRoleTests(ApiFixture fixture)
     }
 
     [Fact]
-    public async Task ClaimsOfficer_Accesses_Exposure_History_Returns_403()
+    public async Task Given_ClaimsOfficer_When_AccessingExposureHistory_Then_Returns403()
     {
         using var officer = await TestHelpers.OfficerClientAsync(fixture);
         var response = await officer.GetAsync("/api/v1/manager/exposure/history");
@@ -133,7 +133,7 @@ public sealed class AuthAndRoleTests(ApiFixture fixture)
     [InlineData("/api/v1/manager/performance")]
     [InlineData("/api/v1/manager/claims")]
     [InlineData("/api/v1/manager/officers")]
-    public async Task ClaimsOfficer_Accesses_Other_Manager_Apis_Returns_403(string path)
+    public async Task Given_ClaimsOfficer_When_AccessingOtherManagerApis_Then_Returns403(string path)
     {
         using var officer = await TestHelpers.OfficerClientAsync(fixture);
         var response = await officer.GetAsync(path);
@@ -141,7 +141,7 @@ public sealed class AuthAndRoleTests(ApiFixture fixture)
     }
 
     [Fact]
-    public async Task ClaimsOfficer_Accesses_Another_Officers_Claim_Returns_403()
+    public async Task Given_ClaimsOfficer_When_AccessingAnotherOfficersClaim_Then_Returns403()
     {
         using var manager = await TestHelpers.ManagerClientAsync(fixture);
         var found = await manager.GetFromJsonAsync<PagedResult<ClaimSummaryDto>>("/api/v1/manager/claims?search=CLM-2026-0006", TestHelpers.Json);
@@ -153,7 +153,7 @@ public sealed class AuthAndRoleTests(ApiFixture fixture)
     }
 
     [Fact]
-    public async Task Customer_Accesses_Manager_Apis_Returns_403()
+    public async Task Given_Customer_When_AccessingManagerApis_Then_Returns403()
     {
         using var customer = await TestHelpers.CustomerClientAsync(fixture);
         foreach (var path in new[]
@@ -168,7 +168,7 @@ public sealed class AuthAndRoleTests(ApiFixture fixture)
     }
 
     [Fact]
-    public async Task ClaimsManager_Accesses_Manager_Dashboard_Returns_200()
+    public async Task Given_ClaimsManager_When_AccessingManagerDashboard_Then_Returns200()
     {
         using var manager = await TestHelpers.ManagerClientAsync(fixture);
         var response = await manager.GetAsync("/api/v1/manager/dashboard");
@@ -183,7 +183,7 @@ public sealed class AuthAndRoleTests(ApiFixture fixture)
     }
 
     [Fact]
-    public async Task ClaimsManager_Accesses_Exposure_Api_Returns_200()
+    public async Task Given_ClaimsManager_When_AccessingExposureApi_Then_Returns200()
     {
         using var manager = await TestHelpers.ManagerClientAsync(fixture);
         var response = await manager.GetAsync("/api/v1/manager/exposure");
@@ -201,7 +201,7 @@ public sealed class AuthAndRoleTests(ApiFixture fixture)
     }
 
     [Fact]
-    public async Task ClaimsManager_Accesses_Team_Workload_Returns_200()
+    public async Task Given_ClaimsManager_When_AccessingTeamWorkload_Then_Returns200()
     {
         using var manager = await TestHelpers.ManagerClientAsync(fixture);
         var response = await manager.GetAsync("/api/v1/manager/workload");
@@ -215,7 +215,7 @@ public sealed class AuthAndRoleTests(ApiFixture fixture)
     }
 
     [Fact]
-    public async Task ClaimsManager_Accesses_All_Manager_Read_Apis_Returns_200()
+    public async Task Given_ClaimsManager_When_AccessingAllManagerReadApis_Then_Returns200()
     {
         using var manager = await TestHelpers.ManagerClientAsync(fixture);
         foreach (var path in new[]

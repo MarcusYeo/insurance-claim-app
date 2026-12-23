@@ -416,6 +416,8 @@ No container orchestration is configured; all components run as local processes.
 | Invalid Kafka event | Logged and committed/discarded; transient failures continue retrying. |
 | Out-of-order events | Lower/equal versions are marked processed but not applied to the projection. |
 
+Detailed failure walkthroughs, recovery runbooks, residual risks and the matching test evidence are documented in [`RESILIENCE.md`](RESILIENCE.md).
+
 ---
 
 ## 13. Documentation Boundaries

@@ -14,7 +14,7 @@ namespace Chubb.Claims.Tests;
 public sealed class ClaimSubmissionTests(ApiFixture fixture)
 {
     [Fact]
-    public async Task Customer_Submits_Motor_Claim_Within_Active_Policy_Creates_New_Claim_And_Outbox_Event()
+    public async Task Given_CustomerWithActiveMotorPolicy_When_SubmittingMotorClaim_Then_CreatesNewClaimAndOutboxEvent()
     {
         using var customer = await TestHelpers.CustomerClientAsync(fixture);
         var motor = await TestHelpers.ActivePolicyAsync(customer, "MOTOR");
@@ -45,7 +45,7 @@ public sealed class ClaimSubmissionTests(ApiFixture fixture)
     }
 
     [Fact]
-    public async Task Customer_Submits_Property_Claim_Within_Active_Policy()
+    public async Task Given_CustomerWithActivePropertyPolicy_When_SubmittingPropertyClaim_Then_ClaimIsCreated()
     {
         using var customer = await TestHelpers.CustomerClientAsync(fixture);
         var property = await TestHelpers.ActivePolicyAsync(customer, "PROPERTY");
@@ -58,7 +58,7 @@ public sealed class ClaimSubmissionTests(ApiFixture fixture)
     }
 
     [Fact]
-    public async Task Customer_Cannot_Submit_Claim_Against_Another_Customers_Policy()
+    public async Task Given_Customer_When_SubmittingClaimAgainstAnotherCustomersPolicy_Then_Returns404()
     {
         using var otherCustomer = await TestHelpers.OtherCustomerClientAsync(fixture);
         var otherPolicy = await TestHelpers.ActivePolicyAsync(otherCustomer, "MOTOR");
@@ -78,7 +78,7 @@ public sealed class ClaimSubmissionTests(ApiFixture fixture)
     }
 
     [Fact]
-    public async Task Customer_Cannot_Submit_Claim_Against_Expired_Policy()
+    public async Task Given_CustomerWithExpiredPolicy_When_SubmittingClaim_Then_Returns400()
     {
         using var customer = await TestHelpers.CustomerClientAsync(fixture);
         var expired = (await TestHelpers.PoliciesAsync(customer)).Single(p => p.Status == "EXPIRED");
@@ -97,7 +97,7 @@ public sealed class ClaimSubmissionTests(ApiFixture fixture)
     }
 
     [Fact]
-    public async Task Customer_Cannot_Submit_Claim_When_Incident_Date_Outside_Coverage_Period()
+    public async Task Given_Customer_When_IncidentDateIsOutsideCoveragePeriod_Then_SubmissionReturns400()
     {
         using var customer = await TestHelpers.CustomerClientAsync(fixture);
         var motor = await TestHelpers.ActivePolicyAsync(customer, "MOTOR");
@@ -127,7 +127,7 @@ public sealed class ClaimSubmissionTests(ApiFixture fixture)
     }
 
     [Fact]
-    public async Task Customer_Cannot_Submit_Claim_When_Claim_Type_Does_Not_Match_Policy_Type()
+    public async Task Given_Customer_When_ClaimTypeDoesNotMatchPolicyType_Then_Returns400()
     {
         using var customer = await TestHelpers.CustomerClientAsync(fixture);
         var motor = await TestHelpers.ActivePolicyAsync(customer, "MOTOR");
@@ -146,7 +146,7 @@ public sealed class ClaimSubmissionTests(ApiFixture fixture)
     }
 
     [Fact]
-    public async Task Customer_Cannot_Submit_Claim_With_Invalid_Amount_Or_Description()
+    public async Task Given_Customer_When_AmountOrDescriptionIsInvalid_Then_SubmissionReturns400()
     {
         using var customer = await TestHelpers.CustomerClientAsync(fixture);
         var motor = await TestHelpers.ActivePolicyAsync(customer, "MOTOR");
@@ -173,7 +173,7 @@ public sealed class ClaimSubmissionTests(ApiFixture fixture)
     }
 
     [Fact]
-    public async Task ClaimsOfficer_Cannot_Submit_Claim()
+    public async Task Given_ClaimsOfficer_When_SubmittingClaim_Then_Returns403()
     {
         using var officer = await TestHelpers.OfficerClientAsync(fixture);
         var response = await officer.PostAsJsonAsync("/api/v1/claims", new

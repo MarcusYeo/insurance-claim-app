@@ -14,7 +14,7 @@ namespace Chubb.Claims.Tests;
 public sealed class Sprint3AuthorizationTests(ApiFixture fixture)
 {
     [Fact]
-    public async Task Customer_Cannot_Access_Upload_Download_Or_Respond_On_Another_Customers_Claim()
+    public async Task Given_AnotherCustomersClaim_When_CustomerAttemptsUploadDownloadOrResponse_Then_AccessIsDenied()
     {
         using var customer = await TestHelpers.CustomerClientAsync(fixture);
         using var otherCustomer = await TestHelpers.OtherCustomerClientAsync(fixture);
@@ -49,7 +49,7 @@ public sealed class Sprint3AuthorizationTests(ApiFixture fixture)
     }
 
     [Fact]
-    public async Task Unassigned_Queue_Claim_Is_Viewable_But_Not_Operable_By_Officer_Until_Assignment()
+    public async Task Given_UnassignedQueueClaim_When_OfficerViewsOrOperates_Then_ViewIsAllowedButOperationsAreBlockedUntilAssignment()
     {
         using var customer = await TestHelpers.CustomerClientAsync(fixture);
         using var officer = await TestHelpers.OfficerClientAsync(fixture);
@@ -111,7 +111,7 @@ public sealed class Sprint3AuthorizationTests(ApiFixture fixture)
     }
 
     [Fact]
-    public async Task Officer_Cannot_View_Or_Operate_On_Another_Officers_Assigned_Claim()
+    public async Task Given_ClaimAssignedToAnotherOfficer_When_OfficerViewsOrOperates_Then_Returns403()
     {
         using var customer = await TestHelpers.CustomerClientAsync(fixture);
         using var manager = await TestHelpers.ManagerClientAsync(fixture);
@@ -177,7 +177,7 @@ public sealed class Sprint3AuthorizationTests(ApiFixture fixture)
     }
 
     [Fact]
-    public async Task Customer_Is_Forbidden_From_All_Staff_Workflow_And_Manager_Endpoints()
+    public async Task Given_Customer_When_CallingStaffWorkflowOrManagerEndpoints_Then_Returns403()
     {
         using var customer = await TestHelpers.CustomerClientAsync(fixture);
         var policy = await TestHelpers.ActivePolicyAsync(customer, "MOTOR");
@@ -225,7 +225,7 @@ public sealed class Sprint3AuthorizationTests(ApiFixture fixture)
     }
 
     [Fact]
-    public async Task Manager_Can_View_Any_Claim_And_Run_Workflow_Actions_But_Cannot_Record_Payments()
+    public async Task Given_Manager_When_ViewingAndRunningWorkflowActions_Then_Allowed_But_PaymentRecordingIsForbidden()
     {
         using var customer = await TestHelpers.CustomerClientAsync(fixture);
         using var manager = await TestHelpers.ManagerClientAsync(fixture);
@@ -277,7 +277,7 @@ public sealed class Sprint3AuthorizationTests(ApiFixture fixture)
     }
 
     [Fact]
-    public async Task Delegated_Authority_Boundary_Is_Enforced_In_Myr_After_Fx_Conversion()
+    public async Task Given_ForeignCurrencyClaim_When_OfficerApprovesNearLimit_Then_DelegatedAuthorityIsEnforcedInMyr()
     {
         using var customer = await TestHelpers.CustomerClientAsync(fixture);
         using var james = await TestSupport.CustomerClientAsync(fixture, TestSupport.JamesEmail);
@@ -337,7 +337,7 @@ public sealed class Sprint3AuthorizationTests(ApiFixture fixture)
     }
 
     [Fact]
-    public async Task Inactive_Officer_Cannot_Login_Be_Assigned_Or_Appear_In_Active_Officer_List()
+    public async Task Given_InactiveOfficer_When_LoggingInOrBeingAssignedOrListed_Then_AllAreBlocked()
     {
         var suffix = Guid.NewGuid().ToString("N")[..8];
         var email = $"inactive.officer.{suffix}@chubb.com";
@@ -427,7 +427,7 @@ public sealed class Sprint3AuthorizationTests(ApiFixture fixture)
     }
 
     [Fact]
-    public async Task Officer_Queue_And_Assigned_Lists_Respect_Ownership_And_Status_Filters()
+    public async Task Given_OfficerQueues_When_ListsAreFiltered_Then_OwnershipAndStatusFiltersAreRespected()
     {
         using var customer = await TestHelpers.CustomerClientAsync(fixture);
         using var daniel = await TestHelpers.OfficerClientAsync(fixture);
@@ -472,7 +472,7 @@ public sealed class Sprint3AuthorizationTests(ApiFixture fixture)
     }
 
     [Fact]
-    public async Task Customer_Profile_Policies_And_Claims_Are_Scoped_To_The_Authenticated_Customer()
+    public async Task Given_AuthenticatedCustomer_When_ProfilePoliciesAndClaimsAreRead_Then_DataIsScopedToThatCustomer()
     {
         var aishaLogin = await TestHelpers.LoginAsync(fixture, TestHelpers.CustomerEmail, TestHelpers.CustomerPassword);
         using var customer = TestHelpers.ClientWithToken(fixture, aishaLogin.AccessToken);
@@ -508,7 +508,7 @@ public sealed class Sprint3AuthorizationTests(ApiFixture fixture)
     }
 
     [Fact]
-    public async Task Jwt_Authorization_Rejects_Missing_Malformed_And_Wrong_Scheme_Headers()
+    public async Task Given_MissingMalformedOrWrongSchemeJwt_When_ApiIsCalled_Then_Returns401ProblemDetails()
     {
         using var client = fixture.Factory.CreateClient();
         Assert.Equal(HttpStatusCode.Unauthorized, (await client.GetAsync("/api/v1/claims/my")).StatusCode);

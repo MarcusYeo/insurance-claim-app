@@ -13,7 +13,7 @@ namespace Chubb.Claims.Tests;
 public sealed class ClaimWorkflowTests(ApiFixture fixture)
 {
     [Fact]
-    public async Task Full_Lifecycle_Submission_To_Settlement_Updates_Reserves_Payments_And_Outbox()
+    public async Task Given_NewClaim_When_FullLifecycleRunsFromSubmissionToSettlement_Then_ReservesPaymentsAndOutboxAreUpdated()
     {
         using var customer = await TestHelpers.CustomerClientAsync(fixture);
         using var officer = await TestHelpers.OfficerClientAsync(fixture);
@@ -189,7 +189,7 @@ public sealed class ClaimWorkflowTests(ApiFixture fixture)
     }
 
     [Fact]
-    public async Task Officer_Approval_Above_Delegated_Limit_Returns_403_And_Manager_Can_Approve()
+    public async Task Given_OfficerApprovalAboveDelegatedLimit_When_OfficerApproves_Then_Returns403_And_ManagerApprovalSucceeds()
     {
         using var customer = await TestHelpers.CustomerClientAsync(fixture);
         using var manager = await TestHelpers.ManagerClientAsync(fixture);
@@ -241,7 +241,7 @@ public sealed class ClaimWorkflowTests(ApiFixture fixture)
     }
 
     [Fact]
-    public async Task Officer_Rejects_Claim_And_Reserve_And_Exposure_Clear()
+    public async Task Given_AssessedClaim_When_OfficerRejects_Then_ReserveAndExposureClear()
     {
         using var customer = await TestHelpers.CustomerClientAsync(fixture);
         using var officer = await TestHelpers.OfficerClientAsync(fixture);
@@ -292,7 +292,7 @@ public sealed class ClaimWorkflowTests(ApiFixture fixture)
     }
 
     [Fact]
-    public async Task Manager_Assigns_And_Reassigns_Claim_And_Officer_Cannot_Assign()
+    public async Task Given_UnassignedClaim_When_ManagerAssignsAndReassigns_Then_AssignmentChanges_And_OfficerAssignIsForbidden()
     {
         using var customer = await TestHelpers.CustomerClientAsync(fixture);
         using var manager = await TestHelpers.ManagerClientAsync(fixture);
@@ -336,7 +336,7 @@ public sealed class ClaimWorkflowTests(ApiFixture fixture)
     }
 
     [Fact]
-    public async Task Request_Information_And_Customer_Response_Resume_Assessment()
+    public async Task Given_ClaimUnderAssessment_When_InformationIsRequestedAndCustomerResponds_Then_AssessmentResumes()
     {
         using var customer = await TestHelpers.CustomerClientAsync(fixture);
         using var officer = await TestHelpers.OfficerClientAsync(fixture);

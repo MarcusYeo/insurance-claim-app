@@ -1,0 +1,39 @@
+Business Testing Sprint
+
+The MVP is already developed. Your primary objective is to thoroughly test the existing application, especially core insurance claims business functionality, rather than develop new features or redesign the architecture.
+
+Testing priorities
+
+Sprint	Focus	Priority
+1	Claims business logic and lifecycle edge cases	NOW
+2	Financial integrity, payment accuracy and exposure reconciliation	CRITICAL
+3	Claims authorization, delegated authority and role permissions	CRITICAL
+4	Outbox, Kafka and Exposure Worker reliability	HIGH
+5	Document management and customer claims experience	HIGH
+6	Concurrency, performance and system resilience	HIGH
+7	End-to-end regression and business acceptance testing	CRITICAL
+Instructions
+Inspect the existing implementation and understand its business rules before testing.
+Prioritize real insurance claims scenarios, including submission, assignment, assessment, information requests, approval, rejection, settlement and payment.
+Test invalid transitions, duplicate submissions, concurrent operations and unexpected inputs.
+Validate financial calculations, reserves, deductibles, approved amounts, payments and outstanding exposure.
+Verify that each user role can only perform its authorized business operations.
+Validate that Kafka events and exposure projections remain accurate, consistent and recoverable.
+Test all three portals and their end-to-end business workflows.
+Important rules
+Test existing functionality before suggesting enhancements.
+Do not rewrite working modules or introduce unnecessary features.
+Do not weaken existing validation or authorization to make tests pass.
+Fix confirmed defects and add regression tests.
+Do not invent insurance business rules. Document ambiguities for business confirmation.
+Preserve the existing architecture and technology stack.
+Expected deliverables
+Execute the complete existing xUnit v3 test suite.
+Add missing unit, integration and E2E tests.
+Fix defects discovered during testing.
+Generate a business testing report documenting scenarios, results, defects and recommendations.
+Report test coverage and outstanding risks.
+Verify the Angular production build and complete application workflow.
+Start with Sprint 1 and proceed sequentially according to priority. Do not move past critical failures without documenting them.
+
+The ultimate goal is to establish that the MVP is functionally correct, financially accurate, secure and reliable for realistic insurance claims operations.

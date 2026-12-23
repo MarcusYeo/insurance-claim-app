@@ -18,7 +18,7 @@ namespace Chubb.Claims.Tests;
 public sealed class Sprint6ResilienceTests(ApiFixture fixture)
 {
     [Fact]
-    public async Task Concurrent_Pickup_Allows_Exactly_One_Officer_To_Win()
+    public async Task Given_ConcurrentOfficers_When_PickingUpSameClaim_Then_ExactlyOneWins()
     {
         using var customer = await TestHelpers.CustomerClientAsync(fixture);
         using var manager = await TestHelpers.ManagerClientAsync(fixture);
@@ -49,7 +49,7 @@ public sealed class Sprint6ResilienceTests(ApiFixture fixture)
     }
 
     [Fact]
-    public async Task Concurrent_Payments_Cannot_Overpay_A_Claim_Or_Create_Duplicate_Payment_Rows()
+    public async Task Given_ConcurrentPayments_When_Submitted_Then_ClaimIsNotOverpaidAndNoDuplicateRowsExist()
     {
         using var customer = await TestHelpers.CustomerClientAsync(fixture);
         using var setupOfficer = await TestHelpers.OfficerClientAsync(fixture);
@@ -90,7 +90,7 @@ public sealed class Sprint6ResilienceTests(ApiFixture fixture)
     }
 
     [Fact]
-    public async Task Concurrent_Duplicate_Payment_Reference_Returns_Conflict_Not_Server_Error()
+    public async Task Given_ConcurrentDuplicatePaymentReference_When_Submitted_Then_Returns409Not500()
     {
         using var customer = await TestHelpers.CustomerClientAsync(fixture);
         using var setupOfficer = await TestHelpers.OfficerClientAsync(fixture);
@@ -116,7 +116,7 @@ public sealed class Sprint6ResilienceTests(ApiFixture fixture)
     }
 
     [Fact]
-    public async Task Concurrent_Approvals_Create_Only_One_Approval_And_One_Outbox_Event()
+    public async Task Given_ConcurrentApprovals_When_Submitted_Then_OnlyOneApprovalAndOneOutboxEventAreCreated()
     {
         using var customer = await TestHelpers.CustomerClientAsync(fixture);
         using var officer = await TestHelpers.OfficerClientAsync(fixture);
@@ -155,7 +155,7 @@ public sealed class Sprint6ResilienceTests(ApiFixture fixture)
     }
 
     [Fact]
-    public async Task Concurrent_Reserve_Updates_Preserve_History_And_Outbox_Consistency()
+    public async Task Given_ConcurrentReserveUpdates_When_Submitted_Then_HistoryAndOutboxRemainConsistent()
     {
         using var customer = await TestHelpers.CustomerClientAsync(fixture);
         using var setupOfficer = await TestHelpers.OfficerClientAsync(fixture);
@@ -195,7 +195,7 @@ public sealed class Sprint6ResilienceTests(ApiFixture fixture)
     }
 
     [Fact]
-    public async Task Concurrent_Claim_Submissions_Create_Unique_Claim_Numbers_And_Stable_Pagination()
+    public async Task Given_ConcurrentSubmissions_When_Completed_Then_ClaimNumbersAreUniqueAndPaginationIsStable()
     {
         using var customer = await TestHelpers.CustomerClientAsync(fixture);
         using var manager = await TestHelpers.ManagerClientAsync(fixture);
@@ -245,7 +245,7 @@ public sealed class Sprint6ResilienceTests(ApiFixture fixture)
     }
 
     [Fact]
-    public async Task Pagination_Normalises_Invalid_Page_And_Size_And_Out_Of_Range_Pages_Return_Empty_Items()
+    public async Task Given_InvalidOrOutOfRangePagination_When_ListsAreQueried_Then_PageAndSizeAreNormalisedAndEmptyItemsReturned()
     {
         using var manager = await TestHelpers.ManagerClientAsync(fixture);
         using var officer = await TestHelpers.OfficerClientAsync(fixture);
@@ -275,7 +275,7 @@ public sealed class Sprint6ResilienceTests(ApiFixture fixture)
     }
 
     [Fact]
-    public async Task Invalid_Filters_And_Malformed_Requests_Return_Problem_Details()
+    public async Task Given_InvalidFiltersOrMalformedRequests_When_Called_Then_ProblemDetailsAreReturned()
     {
         using var manager = await TestHelpers.ManagerClientAsync(fixture);
         using var officer = await TestHelpers.OfficerClientAsync(fixture);
@@ -332,7 +332,7 @@ public sealed class Sprint6ResilienceTests(ApiFixture fixture)
     }
 
     [Fact]
-    public async Task Exposure_Endpoints_Return_503_When_Projection_Database_Is_Unavailable()
+    public async Task Given_ProjectionDatabaseUnavailable_When_ExposureEndpointsAreCalled_Then_Returns503WhileClaimsApisRemainAvailable()
     {
         var managerLogin = await TestHelpers.LoginAsync(fixture, TestHelpers.ManagerEmail, TestHelpers.ManagerPassword);
         var badExposureConnection =
@@ -361,7 +361,7 @@ public sealed class Sprint6ResilienceTests(ApiFixture fixture)
     }
 
     [Fact]
-    public async Task Health_And_Swagger_Endpoints_Are_Reachable_Without_Authentication()
+    public async Task Given_AnonymousCaller_When_HealthAndSwaggerAreRequested_Then_TheyAreReachable()
     {
         using var anonymous = fixture.Factory.CreateClient();
         var health = await anonymous.GetAsync("/health");

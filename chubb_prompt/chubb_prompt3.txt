@@ -1,0 +1,80 @@
+Analyse the existing Chubb APAC Claims Management MVP in:
+
+C:/Development/insurance-claim-app
+
+Generate exactly 3 comprehensive technical documentation files in a new docs/ folder.
+
+1. docs/API-DOCUMENTATION.md
+
+Document all implemented REST API endpoints, including:
+
+API overview, base URLs and authentication.
+JWT authentication and role-based authorization.
+Customer, Claims Officer and Claims Manager permissions.
+Endpoint methods, routes and descriptions.
+Request parameters, JSON request/response examples.
+HTTP status codes, validation and error responses.
+Pagination, filtering and sorting.
+Complete claims lifecycle and API workflows.
+2. docs/SYSTEM-ARCHITECTURE.md
+
+Document the actual system architecture, including:
+
+Solution overview and technology stack.
+Angular SPA and three role-based portals.
+ASP.NET Core modular backend architecture.
+PostgreSQL database architecture.
+Transactional outbox pattern.
+Kafka claim-events messaging.
+Exposure Worker and idempotent event processing.
+Security, authorization and data flow.
+Deployment architecture and component interactions.
+
+Include professional Mermaid diagrams:
+
+High-level system architecture.
+Component architecture.
+Claims lifecycle sequence diagram.
+Transactional outbox and Kafka workflow.
+Deployment architecture.
+3. docs/DATABASE-DESIGN.md
+
+Document both PostgreSQL databases:
+
+chubb_claims
+chubb_exposure
+
+Include:
+
+Database overview and purpose.
+Complete list of actual database tables.
+Detailed data dictionary covering every column and PostgreSQL data type.
+Primary keys and foreign keys.
+Relationships and cardinality.
+Indexes, constraints and default values.
+Entity relationships and transaction boundaries.
+Claims data lifecycle.
+Exposure projection and history processing.
+
+Include professional Mermaid ER diagrams for both databases.
+
+Important Instructions
+Inspect the actual source code, API controllers, DTOs, services, EF Core entities, DbContext configurations and database migrations before writing.
+Document only what is actually implemented. Never invent endpoints, tables, columns, relationships or business rules.
+Verify the documentation against the actual implementation.
+Include realistic examples and clear technical explanations.
+Use professional formatting suitable for enterprise technical handover and architecture review.
+Keep the three documents comprehensive but concise. Avoid unnecessary repetition.
+Do not create additional Markdown files.
+Do not modify existing application code, database schemas or application behaviour.
+Final Verification
+
+After generating the three documents:
+
+Verify API endpoints against the actual controllers.
+Verify database tables and relationships against EF Core migrations.
+Validate Mermaid diagrams.
+Identify missing documentation or implementation gaps.
+Provide a summary of the three files generated and verification results.
+
+Expected outcome: Exactly three accurate, professional technical documents covering API design, system architecture and database design for the existing Chubb APAC Claims Management MVP.

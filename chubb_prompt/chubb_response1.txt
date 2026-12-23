@@ -1,0 +1,56 @@
+47m20s
+The test project now compiles with the API fixture, the role matrix, the claim workflow, the exposure processor, and the outbox publisher tests. I’m running the xUnit v3 suite now.
+## Chubb APAC Claims Management MVP — delivered
+
+The working MVP is built in `C:/Development/insurance-claim-app` with the architecture shown earlier: one Angular SPA with three role portals, a modular ASP.NET Core Claims API, PostgreSQL, transactional outbox, Kafka `claim-events`, and an idempotent Exposure Worker with its own database.
+
+### What is running now
+
+| Service | URL / port |
+|---|---|
+| Angular application | http://localhost:4200 |
+| Claims API | http://localhost:5080 |
+| Swagger / OpenAPI | http://localhost:5080/swagger |
+| PostgreSQL | `localhost:5433` (`chubb_claims`, `chubb_exposure`) |
+| Kafka | `localhost:9092` |
+| Exposure Worker | Background consumer for `claim-events` |
+
+The demo databases are reset to a clean seeded state: **15 claims, 15 published outbox events, 15 exposure projections**, with **MYR 336,515.70** outstanding liability exposure.
+
+### Demo credentials
+
+| Role | Email | Password |
+|---|---|---|
+| Customer | `aisha.rahman@example.com` | `Customer@123` |
+| Claims Officer | `daniel.lim@chubb.com` | `Officer@123` |
+| Claims Manager | `sarah.tan@chubb.com` | `Manager@123` |
+
+Additional seeded customers (`minh.tran@example.com`, `putri.santoso@example.com`, `james.wong@example.com`, `anan.suksawat@example.com`, `maria.santos@example.com`) use `Customer@123`. Officers Priya Nair and Kenji Sato use `Officer@123`. The login page also has one-click demo buttons.
+
+### Implemented functionality
+
+- **Customer portal:** dashboard, profile, policies with motor/property filters, submit claim with backend policy/coverage validation, claims list, claim detail with progress tracker, assessment updates, document upload/download, information-request response, decision and payment information.
+- **Claims Officer portal:** count-only dashboard, incoming queue with filters and atomic pickup, assigned claims, and a claim workspace for assessment, information requests, reserves, approval/rejection, settlement initiation and payment recording. No exposure navigation, no manager links, and no manager API calls.
+- **Claims Manager portal:** management dashboard with metrics and charts, all claims, assignment/reassignment board, team workload, staff performance, liability exposure, analytics and exposure history.
+- **Backend:** JWT authentication, backend-enforced role permissions, customer ownership checks, atomic pickup, delegated approval limits, reserve history, payments, activity history, consistent problem-detail errors, pagination, Swagger, EF Core migrations and seeded demo data.
+- **Messaging:** transactional outbox with retry/backoff, Kafka publishing, idempotent worker consumption, stale-version protection and separate exposure history.
+
+### Verification
+
+- **xUnit v3:** `47 passed, 0 failed` via `dotnet test backend/Chubb.Claims.sln`.
+- **Authorization matrix:** unauthenticated manager API `401`; customer own claims `200`; customer manager API `403`; officer assigned claims `200`; officer manager dashboard/exposure/exposure-history `403`; manager dashboard/exposure/workload `200`.
+- **Angular:** production build succeeds with zero warnings or errors.
+- **Browser verification:** all three portals walked through with **0 console errors**; a browser-driven E2E flow passed: customer submitted a claim and uploaded a document → officer picked up, assessed, approved, began settlement and recorded full payment → worker projected the settled claim into manager exposure/history → customer saw the settled status, approved amount and payment reference.
+- **Customer privacy check:** customer claim responses do not contain reserve or outstanding exposure fields.
+
+### Key files
+
+- `README.md` — setup, startup, credentials, permissions matrix, API reference, workflow, FX rates, testing and troubleshooting.
+- `scripts/setup-local-db.ps1` — local PostgreSQL cluster on port 5433.
+- `scripts/start-kafka.ps1` — local Kafka using workspace storage; avoids the Windows `wmic` dependency.
+- `scripts/start-apps.ps1` — opens API, Worker and Angular in separate windows.
+- `database/init-databases.sql` — role and database bootstrap for an existing PostgreSQL instance.
+- `backend/Chubb.Claims.sln` — API, contracts, exposure data, worker and tests.
+- `frontend/` — Angular 20 + Angular Material application.
+
+No Docker or Docker Compose is used.

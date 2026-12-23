@@ -266,7 +266,7 @@ Two findings raised after the original report were addressed.
 
 - `MoneyConverter.GetRate` previously copied `options.Rates` into a new case-insensitive `Dictionary` on every call.
 - It now performs a case-insensitive lookup directly over the configured entries using `ReadOnlySpan<char>` comparisons, with no per-call dictionary allocation.
-- Added `MoneyConverter_GetRate_Uses_CaseInsensitive_Lookup_Without_Copying_Rates` to `ExposureAndOutboxTests.cs`, covering mixed-case input, whitespace, an unknown currency and a non-positive rate.
+- Added `Given_MixedCaseCurrency_When_GetRateIsCalled_Then_UsesCaseInsensitiveLookupWithoutCopyingRates` to `ExposureAndOutboxTests.cs`, covering mixed-case input, whitespace, an unknown currency and a non-positive rate.
 
 ### 11.2 Approval authority (A-05 resolved)
 
@@ -286,9 +286,16 @@ Implemented behaviour:
 
 Four new regression tests were added to `Sprint1LifecycleTests.cs`:
 
-- `Approval_Requires_Positive_Assessment_Recommendation`
-- `Officer_Cannot_Approve_Above_Assessment_Recommendation`
-- `Manager_Override_Requires_Justification_And_Is_Audited`
-- `Manager_Approval_Is_Blocked_Above_Configured_Myr_Limit`
+- `Given_AssessmentWithoutPositiveRecommendation_When_ApprovalIsAttempted_Then_Returns400`
+- `Given_OfficerAndRecommendation_When_ApprovedAmountExceedsRecommendation_Then_Returns403`
+- `Given_ManagerOverridingRecommendation_When_JustificationIsProvided_Then_OverrideIsAudited_And_MissingJustificationIsRejected`
+- `Given_ManagerApprovalAboveConfiguredLimit_When_ManagerApproves_Then_Returns403`
 
 Final verification after these changes: **106/106 xUnit v3 tests passed, 0 failed**.
+
+### 11.3 Test naming, architecture tests and Docker e2e (23 December 2026)
+
+- All 96 test methods were renamed to the `Given_..._When_..._Then_...` pattern; no assertion or application behaviour changed.
+- Added `ArchitectureRulesTests.cs` (5 tests) guarding controller/DbContext boundaries, manager-only authorization, customer DTO confidentiality, persistence-ignorant domain entities and project dependency direction. See `docs/ARCHITECTURE-RULES.md`.
+- Added `DockerComposeE2ETests.cs` (1 opt-in full-lifecycle test) and `docker-compose.e2e.yml` with `scripts/run-e2e-docker.ps1`; see README §10.
+- Final verification: **111/111** local suite; **112/112** including the Docker Compose Postgres + Kafka end-to-end run (0 failed, 0 skipped).

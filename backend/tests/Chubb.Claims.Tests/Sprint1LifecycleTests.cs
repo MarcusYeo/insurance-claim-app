@@ -13,7 +13,7 @@ namespace Chubb.Claims.Tests;
 public sealed class Sprint1LifecycleTests(ApiFixture fixture)
 {
     [Fact]
-    public async Task New_Unassigned_Claim_Blocks_Decision_Transitions_Until_It_Is_Picked_Up_Or_Assigned()
+    public async Task Given_NewUnassignedClaim_When_DecisionActionsAreAttempted_Then_TheyAreBlockedUntilPickupOrAssignment()
     {
         using var customer = await TestHelpers.CustomerClientAsync(fixture);
         using var officer = await TestHelpers.OfficerClientAsync(fixture);
@@ -72,7 +72,7 @@ public sealed class Sprint1LifecycleTests(ApiFixture fixture)
     }
 
     [Fact]
-    public async Task Approval_Requires_Assessment_And_Valid_Recommended_Amount()
+    public async Task Given_ClaimWithoutValidAssessment_When_ApprovalIsAttempted_Then_Returns400()
     {
         using var customer = await TestHelpers.CustomerClientAsync(fixture);
         using var officer = await TestHelpers.OfficerClientAsync(fixture);
@@ -116,7 +116,7 @@ public sealed class Sprint1LifecycleTests(ApiFixture fixture)
     }
 
     [Fact]
-    public async Task Approval_Requires_Positive_Assessment_Recommendation()
+    public async Task Given_AssessmentWithoutPositiveRecommendation_When_ApprovalIsAttempted_Then_Returns400()
     {
         using var customer = await TestHelpers.CustomerClientAsync(fixture);
         using var officer = await TestHelpers.OfficerClientAsync(fixture);
@@ -138,7 +138,7 @@ public sealed class Sprint1LifecycleTests(ApiFixture fixture)
     }
 
     [Fact]
-    public async Task Officer_Cannot_Approve_Above_Assessment_Recommendation()
+    public async Task Given_OfficerAndRecommendation_When_ApprovedAmountExceedsRecommendation_Then_Returns403()
     {
         using var customer = await TestHelpers.CustomerClientAsync(fixture);
         using var officer = await TestHelpers.OfficerClientAsync(fixture);
@@ -160,7 +160,7 @@ public sealed class Sprint1LifecycleTests(ApiFixture fixture)
     }
 
     [Fact]
-    public async Task Manager_Override_Requires_Justification_And_Is_Audited()
+    public async Task Given_ManagerOverridingRecommendation_When_JustificationIsProvided_Then_OverrideIsAudited_And_MissingJustificationIsRejected()
     {
         using var customer = await TestHelpers.CustomerClientAsync(fixture);
         using var officer = await TestHelpers.OfficerClientAsync(fixture);
@@ -189,7 +189,7 @@ public sealed class Sprint1LifecycleTests(ApiFixture fixture)
     }
 
     [Fact]
-    public async Task Manager_Approval_Is_Blocked_Above_Configured_Myr_Limit()
+    public async Task Given_ManagerApprovalAboveConfiguredLimit_When_ManagerApproves_Then_Returns403()
     {
         using var customer = await TestHelpers.ClientAsync(fixture, "putri.santoso@example.com", TestHelpers.CustomerPassword);
         using var officer = await TestHelpers.OfficerClientAsync(fixture);
@@ -215,7 +215,7 @@ public sealed class Sprint1LifecycleTests(ApiFixture fixture)
     }
 
     [Fact]
-    public async Task Information_Request_Loop_Validates_Input_Blocks_Assessment_And_Resumes_After_Customer_Response()
+    public async Task Given_ClaimInInformationRequestLoop_When_InputIsInvalidOrCustomerResponds_Then_FlowIsGuardedAndAssessmentResumes()
     {
         using var customer = await TestHelpers.CustomerClientAsync(fixture);
         using var otherCustomer = await TestHelpers.OtherCustomerClientAsync(fixture);
@@ -289,7 +289,7 @@ public sealed class Sprint1LifecycleTests(ApiFixture fixture)
     }
 
     [Fact]
-    public async Task Rejected_Claim_Is_Terminal_And_Blocks_All_Further_Workflow_Operations()
+    public async Task Given_RejectedClaim_When_WorkflowOperationsAreAttempted_Then_AllAreBlocked()
     {
         using var customer = await TestHelpers.CustomerClientAsync(fixture);
         using var officer = await TestHelpers.OfficerClientAsync(fixture);
@@ -369,7 +369,7 @@ public sealed class Sprint1LifecycleTests(ApiFixture fixture)
     }
 
     [Fact]
-    public async Task Settled_Claim_Is_Terminal_And_Blocks_Further_Transitions_And_Payments()
+    public async Task Given_SettledClaim_When_FurtherTransitionsOrPaymentsAreAttempted_Then_AllAreBlocked()
     {
         using var customer = await TestHelpers.CustomerClientAsync(fixture);
         using var officer = await TestHelpers.OfficerClientAsync(fixture);
@@ -448,7 +448,7 @@ public sealed class Sprint1LifecycleTests(ApiFixture fixture)
     }
 
     [Fact]
-    public async Task Assessment_Validates_Notes_And_Amount_Boundaries_Without_Mutating_On_Errors()
+    public async Task Given_ClaimUnderAssessment_When_AssessmentInputIsInvalid_Then_Returns400WithoutMutatingClaim()
     {
         using var customer = await TestHelpers.CustomerClientAsync(fixture);
         using var officer = await TestHelpers.OfficerClientAsync(fixture);
@@ -506,7 +506,7 @@ public sealed class Sprint1LifecycleTests(ApiFixture fixture)
     }
 
     [Fact]
-    public async Task Reserve_Validates_Bounds_Rejects_No_Op_And_Is_Blocked_After_Decision()
+    public async Task Given_Claim_When_ReserveIsOutOfBoundsOrUnchangedOrLocked_Then_RequestIsRejected()
     {
         using var customer = await TestHelpers.CustomerClientAsync(fixture);
         using var officer = await TestHelpers.OfficerClientAsync(fixture);
@@ -572,7 +572,7 @@ public sealed class Sprint1LifecycleTests(ApiFixture fixture)
     }
 
     [Fact]
-    public async Task Assignment_Validates_Officer_And_Notes_And_Prevents_Same_Officer_NoOp()
+    public async Task Given_Claim_When_AssignmentTargetOrNotesAreInvalid_Then_RequestIsRejected()
     {
         using var customer = await TestHelpers.CustomerClientAsync(fixture);
         using var manager = await TestHelpers.ManagerClientAsync(fixture);
@@ -611,7 +611,7 @@ public sealed class Sprint1LifecycleTests(ApiFixture fixture)
     }
 
     [Fact]
-    public async Task Duplicate_Identical_Submissions_Create_Distinct_Claims_Documented_Ambiguity()
+    public async Task Given_TwoIdenticalSubmissions_When_BothAreSubmitted_Then_DistinctClaimsAreCreated()
     {
         using var customer = await TestHelpers.CustomerClientAsync(fixture);
         var policy = await TestHelpers.ActivePolicyAsync(customer, "MOTOR");
@@ -629,7 +629,7 @@ public sealed class Sprint1LifecycleTests(ApiFixture fixture)
     }
 
     [Fact]
-    public async Task Priority_Is_Derived_From_Claimed_Amount_In_Reporting_Currency()
+    public async Task Given_ClaimedAmountInForeignCurrency_When_ClaimIsSubmitted_Then_PriorityIsDerivedFromMyrValue()
     {
         using var customer = await TestHelpers.CustomerClientAsync(fixture);
         using var manager = await TestHelpers.ManagerClientAsync(fixture);

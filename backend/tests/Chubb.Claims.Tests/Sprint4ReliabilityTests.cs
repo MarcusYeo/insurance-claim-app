@@ -19,7 +19,7 @@ namespace Chubb.Claims.Tests;
 public sealed class Sprint4ReliabilityTests(ApiFixture fixture)
 {
     [Fact]
-    public async Task Outbox_Publisher_Publishes_Batch_In_Sequence_Order_And_Backs_Off_Remaining_Events_On_Failure()
+    public async Task Given_PendingOutboxBatch_When_PublishFailsMidBatch_Then_OrderIsKeptAndRemainingEventsAreBackedOff()
     {
         await TestSupport.SyncAllPendingProjectionAsync(fixture);
         var claimId = Guid.NewGuid();
@@ -82,7 +82,7 @@ public sealed class Sprint4ReliabilityTests(ApiFixture fixture)
     }
 
     [Fact]
-    public async Task Outbox_At_Least_Once_Redelivery_Is_Idempotent_In_The_Exposure_Processor()
+    public async Task Given_ProjectedEvent_When_OutboxRedeliversIt_Then_ExposureProcessorIsIdempotent()
     {
         await TestSupport.SyncAllPendingProjectionAsync(fixture);
         var claimId = Guid.NewGuid();
@@ -141,7 +141,7 @@ public sealed class Sprint4ReliabilityTests(ApiFixture fixture)
     }
 
     [Fact]
-    public async Task Final_Payment_Outbox_Events_Are_Sequenced_As_PaymentMade_Then_ClaimSettled()
+    public async Task Given_FinalPayment_When_OutboxEventsAreWritten_Then_PaymentMadePrecedesClaimSettled()
     {
         using var customer = await TestHelpers.CustomerClientAsync(fixture);
         using var officer = await TestHelpers.OfficerClientAsync(fixture);
@@ -172,7 +172,7 @@ public sealed class Sprint4ReliabilityTests(ApiFixture fixture)
     }
 
     [Fact]
-    public async Task Exposure_Processor_Ignores_Out_Of_Order_And_Duplicate_Deliveries_While_Advancing_To_Latest_Version()
+    public async Task Given_OutOfOrderAndDuplicateDeliveries_When_ProcessorRuns_Then_ItIgnoresThemAndAdvancesToLatestVersion()
     {
         var claimId = Guid.NewGuid();
         var v2 = Payload(claimId, ClaimEventTypes.ReserveChanged, 2, "UNDER_ASSESSMENT", "MYR",
@@ -212,7 +212,7 @@ public sealed class Sprint4ReliabilityTests(ApiFixture fixture)
     }
 
     [Fact]
-    public async Task Exposure_Processor_Rejects_Invalid_Payloads_Without_Marking_Events_Processed()
+    public async Task Given_InvalidPayload_When_ProcessorRuns_Then_EventIsRejectedAndNotMarkedProcessed()
     {
         var claimId = Guid.NewGuid();
         try
@@ -255,7 +255,7 @@ public sealed class Sprint4ReliabilityTests(ApiFixture fixture)
     }
 
     [Fact]
-    public async Task Outbox_Publisher_Does_Not_Publish_Events_Before_NextAttemptAt()
+    public async Task Given_OutboxEventWithFutureNextAttemptAt_When_PublisherRuns_Then_EventIsNotPublishedEarly()
     {
         await TestSupport.SyncAllPendingProjectionAsync(fixture);
         var claimId = Guid.NewGuid();
@@ -289,7 +289,7 @@ public sealed class Sprint4ReliabilityTests(ApiFixture fixture)
     }
 
     [Fact]
-    public async Task Exposure_History_Trend_And_Filters_Are_Consistent_With_The_Projection()
+    public async Task Given_ProjectedExposureHistory_When_TrendAndFiltersAreQueried_Then_TheyMatchTheProjection()
     {
         await TestSupport.SyncAllPendingProjectionAsync(fixture);
         using var manager = await TestHelpers.ManagerClientAsync(fixture);
@@ -345,7 +345,7 @@ public sealed class Sprint4ReliabilityTests(ApiFixture fixture)
     }
 
     [Fact]
-    public async Task Exposure_Projection_Matches_Latest_Outbox_Snapshot_For_Every_Claim()
+    public async Task Given_AllClaimsWithOutboxEvents_When_ProjectionIsCompared_Then_EachClaimMatchesItsLatestSnapshot()
     {
         await TestSupport.SyncAllPendingProjectionAsync(fixture);
         using var scope = fixture.Factory.Services.CreateScope();

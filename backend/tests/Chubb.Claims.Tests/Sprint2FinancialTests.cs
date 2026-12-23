@@ -14,7 +14,7 @@ namespace Chubb.Claims.Tests;
 public sealed class Sprint2FinancialTests(ApiFixture fixture)
 {
     [Fact]
-    public async Task Approval_Aligns_Reserve_And_Reserve_Is_Locked_After_Decision_And_Payment()
+    public async Task Given_ClaimPendingApproval_When_Approved_Then_ReserveAlignsAndLocksAfterDecisionAndPayment()
     {
         using var customer = await TestHelpers.CustomerClientAsync(fixture);
         using var officer = await TestHelpers.OfficerClientAsync(fixture);
@@ -57,7 +57,7 @@ public sealed class Sprint2FinancialTests(ApiFixture fixture)
     }
 
     [Fact]
-    public async Task Approval_Defaults_To_Latest_Recommendation_And_Manager_May_Override_Within_Claimed_Amount()
+    public async Task Given_LatestRecommendation_When_ApprovalOmitsAmountOrManagerOverrides_Then_DefaultsAndBoundsApply()
     {
         using var customer = await TestHelpers.CustomerClientAsync(fixture);
         using var officer = await TestHelpers.OfficerClientAsync(fixture);
@@ -91,7 +91,7 @@ public sealed class Sprint2FinancialTests(ApiFixture fixture)
     }
 
     [Fact]
-    public async Task Monetary_Inputs_Reject_Sub_Cent_Values_Instead_Of_Rounding_Them_To_Zero()
+    public async Task Given_SubCentAmounts_When_MonetaryInputsAreSubmitted_Then_TheyAreRejectedInsteadOfRounded()
     {
         using var customer = await TestHelpers.CustomerClientAsync(fixture);
         using var officer = await TestHelpers.OfficerClientAsync(fixture);
@@ -160,7 +160,7 @@ public sealed class Sprint2FinancialTests(ApiFixture fixture)
     }
 
     [Fact]
-    public async Task Payment_Validation_Boundaries_And_Reference_Uniqueness_Are_Enforced_Globally()
+    public async Task Given_ClaimPayments_When_BoundariesOrDuplicateReferencesAreUsed_Then_ValidationIsEnforcedGlobally()
     {
         using var customer = await TestHelpers.CustomerClientAsync(fixture);
         using var officer = await TestHelpers.OfficerClientAsync(fixture);
@@ -251,7 +251,7 @@ public sealed class Sprint2FinancialTests(ApiFixture fixture)
     }
 
     [Fact]
-    public async Task Foreign_Currency_Exposure_Reconciles_Across_Claim_Dto_Projection_And_Manager_Dashboard()
+    public async Task Given_ForeignCurrencyClaim_When_ProjectedAndAggregated_Then_ExposureReconcilesAcrossDtoProjectionAndDashboard()
     {
         using var james = await TestSupport.CustomerClientAsync(fixture, TestSupport.JamesEmail);
         using var officer = await TestHelpers.OfficerClientAsync(fixture);
@@ -304,7 +304,7 @@ public sealed class Sprint2FinancialTests(ApiFixture fixture)
     }
 
     [Fact]
-    public async Task Full_Settlement_Projection_Matches_Claim_Financials_And_Clears_Exposure()
+    public async Task Given_FullyPaidClaim_When_Projected_Then_ProjectionMatchesFinancialsAndExposureIsCleared()
     {
         using var customer = await TestHelpers.CustomerClientAsync(fixture);
         using var officer = await TestHelpers.OfficerClientAsync(fixture);
@@ -357,7 +357,7 @@ public sealed class Sprint2FinancialTests(ApiFixture fixture)
     }
 
     [Fact]
-    public async Task Exposure_Summary_Reconciles_With_Market_Type_Status_And_Claim_Dimensions()
+    public async Task Given_ProjectedClaims_When_ExposureSummaryIsBuilt_Then_AllDimensionsReconcile()
     {
         await TestSupport.SyncAllPendingProjectionAsync(fixture);
         using var manager = await TestHelpers.ManagerClientAsync(fixture);
@@ -401,7 +401,7 @@ public sealed class Sprint2FinancialTests(ApiFixture fixture)
     }
 
     [Fact]
-    public async Task Policy_Excess_Is_Exposed_But_Not_Automatically_Deducted_From_Settlement_Current_Behaviour()
+    public async Task Given_PolicyWithExcess_When_ClaimIsSettled_Then_ExcessIsExposedButNotAutomaticallyDeducted()
     {
         using var customer = await TestHelpers.CustomerClientAsync(fixture);
         using var officer = await TestHelpers.OfficerClientAsync(fixture);
@@ -419,7 +419,7 @@ public sealed class Sprint2FinancialTests(ApiFixture fixture)
     }
 
     [Fact]
-    public async Task All_Claims_Preserve_NonNegative_Outstanding_Exposure_And_Do_Not_Overpay()
+    public async Task Given_SeededAndActiveClaims_When_FinancialsAreEvaluated_Then_ExposureStaysNonNegativeAndNoClaimIsOverpaid()
     {
         using var manager = await TestHelpers.ManagerClientAsync(fixture);
         var all = new List<ClaimSummaryDto>();

@@ -2,7 +2,7 @@
 
 A working motor and property claims platform for six APAC markets (**MY, SG, ID, TH, PH, VN**) with three role-based portals in one Angular application, a modular ASP.NET Core Claims API, PostgreSQL persistence, a transactional outbox, Kafka `claim-events`, and an idempotent Exposure Worker.
 
-All amounts are reported in **MYR** using the configured RM1 exchange rates. Everything runs locally — **no Docker**.
+All amounts are reported in **MYR** using the configured RM1 exchange rates. Everything runs locally without Docker; an optional Docker Compose stack is used only for the end-to-end test in §10.
 
 ---
 
@@ -69,7 +69,10 @@ insurance-claim-app/
 │  └─ tests/Chubb.Claims.Tests/           # xUnit v3 API integration + unit tests
 ├─ frontend/                              # Angular 20 + Angular Material, three lazy portals
 ├─ database/init-databases.sql            # role + database bootstrap script
-├─ scripts/                               # local PostgreSQL, Kafka and app launchers
+├─ scripts/                               # local PostgreSQL, Kafka, app launchers and Docker e2e runner
+├─ docs/                                  # architecture, rules, deployment, resilience, API, database, testing
+├─ docker-compose.e2e.yml                 # isolated Postgres + Kafka for the end-to-end test only
+├─ AI_JOURNAL.md                          # AI collaboration record: requests, decisions, review
 ├─ .gitignore
 └─ README.md
 ```
@@ -373,7 +376,27 @@ cd backend
 dotnet test Chubb.Claims.sln
 ```
 
-Verified result: **106 passed, 0 failed** (47 baseline + 54 business-testing sprint regression tests + 1 MoneyConverter regression + 4 approval-authority regressions). The full sprint scenarios, defects, fixes, ambiguities and risks are documented in [`docs/BUSINESS_TESTING_REPORT.md`](docs/BUSINESS_TESTING_REPORT.md).
+Current result on the local PostgreSQL cluster: **111 passed, 0 failed** (106 behaviour tests + 5 architecture rule tests). All test methods follow the `Given_..._When_..._Then_...` naming pattern.
+
+### Docker Compose end-to-end test (optional)
+
+An isolated PostgreSQL 18 + Kafka 4.1 stack (`docker-compose.e2e.yml`, ports 55433/59092) exercises the real API, Worker, databases and broker end to end: submit → pickup → assess → approve → full payment → settlement → exposure projection → history → customer final view. The test is opt-in (`Assert.Skip` unless `CHUBB_E2E_BASE_URL` is set), so normal local development still needs no Docker.
+
+```powershell
+.\scripts\run-e2e-docker.ps1            # starts the stack + API + Worker, runs the suite, tears down
+.\scripts\run-e2e-docker.ps1 -KeepUp    # leaves the stack running and writes logs under .local/e2e/
+```
+
+Verified result: **112 passed, 0 failed, 0 skipped** (111 above + 1 Docker Compose full-lifecycle test).
+
+Frontend boundary check (no dependencies needed):
+
+```powershell
+cd frontend
+npm run check:boundaries
+```
+
+The full sprint scenarios, defects, fixes, ambiguities and risks are documented in [`docs/BUSINESS_TESTING_REPORT.md`](docs/BUSINESS_TESTING_REPORT.md).
 
 Coverage includes:
 
@@ -439,3 +462,19 @@ To return to the clean seeded state:
 - This is an MVP focused on the end-to-end claim lifecycle. Insurance purchasing, quotations, premium calculation and underwriting are intentionally out of scope; policies are seeded and assigned to customers.
 - The JWT signing key, demo passwords and local file storage are for local demonstration and must be replaced/hardened for production.
 - Kafka is used only for asynchronous exposure projection; all synchronous claim operations remain in the Claims API.
+
+---
+
+## 15. Documentation index
+
+| Document | What it covers |
+|---|---|
+| [`docs/ARCHITECTURE-MAP.md`](docs/ARCHITECTURE-MAP.md) | Mentor-style map: overview, source map, feature flows, beginner code explanations, modification guide, learning plan |
+| [`docs/SYSTEM-ARCHITECTURE.md`](docs/SYSTEM-ARCHITECTURE.md) | Implemented system architecture, components, data flow and failure modes |
+| [`docs/ARCHITECTURE-RULES.md`](docs/ARCHITECTURE-RULES.md) | Layering rules, enforcement tests, boundary script and code-review checklist |
+| [`docs/DEPLOYMENT-DECISIONS.md`](docs/DEPLOYMENT-DECISIONS.md) | Proposed production decisions: JWT key rotation, managed PostgreSQL choice, secret storage, topology |
+| [`docs/RESILIENCE.md`](docs/RESILIENCE.md) | Failure scenarios (Kafka down, duplicate/stale/invalid events, projection DB outage, concurrency) and mitigations |
+| [`docs/API-DOCUMENTATION.md`](docs/API-DOCUMENTATION.md) | Endpoint inventory, conventions, schemas and a worked `approve` example with curl/Postman snippets |
+| [`docs/DATABASE-DESIGN.md`](docs/DATABASE-DESIGN.md) | Tables, relationships, indexes and constraints for both databases |
+| [`docs/BUSINESS_TESTING_REPORT.md`](docs/BUSINESS_TESTING_REPORT.md) | Business testing sprints, defects, fixes, ambiguities and acceptance evidence |
+| [`AI_JOURNAL.md`](AI_JOURNAL.md) | Timestamped AI collaboration record: requests, alternatives, decisions, code review and verification ledger |

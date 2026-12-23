@@ -1,0 +1,18 @@
+i found 2 issues, MoneyConverter GetRate() unnecessarily creates a new dictionary every call, "approval requires a valid recommended amount" is false
+The testing report (Sprint 1) claims: "Approval requires a completed assessment with a valid recommended amount." I wrote two temporary xUnit tests against the real API, ran them, and both passed (then deleted the file):
+
+Pick up a claim → save an assessment with no recommendation (submitForApproval: false) → approve with approvedAmount: 9000. Result: 200, approved at 9,000.
+Assess a 20,000 claim with a recommendation of 1,000 → approve with approvedAmount: 20,000. Result: 200, approved at 20,000 — 20× the recommendation.
+Root cause in ClaimService.cs:782-784:
+
+csharp
+
+var approvedAmount = request.ApprovedAmount ?? latestRecommendation ?? claim.EstimatedReserve;
+The supplied amount wins unconditionally. ApproveClaimAsync only gates on status (UNDER_ASSESSMENT / ASSESSED / PENDING_APPROVAL) and caps the amount at ClaimedAmount. There is no check that a recommendation exists, is positive, or was actually used. The existing test (Sprint1LifecycleTests.cs:75) only verifies that approval fails from ASSIGNED, then approves using the recommendation — it never tests approval with an explicit amount that bypasses it. So the report's claim is a test artifact, not a business rule.
+
+Why it matters: the assessment step becomes decorative. An officer can approve at any figure up to the claimed amount, limited only by their MYR authority band — which is exactly the delegated-authority control the report says is enforced. A 50k-limit officer can approve a 50k claim the adjuster recommended at 1k.
+
+
+
+How should the assessment recommendation constrain approval amounts?
+Officer bound, Manager override Officers must follow the assessment recommendation and cannot approve above it. Managers may override the recommendation with valid justification, subject to their predefined maximum approval limit. All overrides must be recorded for audit purposes. Amounts exceeding the manager's limit must be blocked. This ensures proper approval control, accountability and flexibility while preventing unauthorised approvals.

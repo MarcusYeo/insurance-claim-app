@@ -67,14 +67,14 @@ public sealed class ExposureAndOutboxTests(ApiFixture fixture)
     [InlineData("THB", 8.1537, 1.00)]
     [InlineData("PHP", 15.3178, 1.00)]
     [InlineData("VND", 6230, 1.00)]
-    public void MoneyConverter_Converts_Using_Configured_Rm1_Rates(string currency, decimal unitsPerMyr, decimal expectedMyr)
+    public void Given_ConfiguredRm1Rates_When_MoneyConverterConverts_Then_UsesConfiguredRates(string currency, decimal unitsPerMyr, decimal expectedMyr)
     {
         var converted = MoneyConverter.ToReporting(unitsPerMyr, currency, ExchangeRates);
         Assert.Equal(expectedMyr, converted);
     }
 
     [Fact]
-    public void MoneyConverter_Converts_Foreign_Claims_Into_Reporting_Currency()
+    public void Given_ForeignCurrencyClaims_When_MoneyConverterConverts_Then_ReturnsReportingCurrency()
     {
         Assert.Equal(3_219.58m, MoneyConverter.ToReporting(1_000m, "SGD", ExchangeRates));
         Assert.Equal(122.64m, MoneyConverter.ToReporting(1_000m, "THB", ExchangeRates));
@@ -83,7 +83,7 @@ public sealed class ExposureAndOutboxTests(ApiFixture fixture)
     }
 
     [Fact]
-    public void MoneyConverter_GetRate_Uses_CaseInsensitive_Lookup_Without_Copying_Rates()
+    public void Given_MixedCaseCurrency_When_GetRateIsCalled_Then_UsesCaseInsensitiveLookupWithoutCopyingRates()
     {
         var options = new ExchangeRateOptions
         {
@@ -98,7 +98,7 @@ public sealed class ExposureAndOutboxTests(ApiFixture fixture)
     }
 
     [Fact]
-    public async Task ExposureProcessor_Calculates_Exposure_In_Myr_And_Ignores_Duplicate_Event()
+    public async Task Given_ClaimEvent_When_ProcessedTwice_Then_ExposureIsCalculatedInMyrAndDuplicateIsIgnored()
     {
         var claimId = Guid.NewGuid();
         var payload = Event(claimId, ClaimEventTypes.ReserveChanged, 2, "UNDER_ASSESSMENT", "SGD",
@@ -122,7 +122,7 @@ public sealed class ExposureAndOutboxTests(ApiFixture fixture)
     }
 
     [Fact]
-    public async Task ExposureProcessor_Ignores_Stale_Version_Snapshot()
+    public async Task Given_ProjectedClaim_When_StaleVersionEventArrives_Then_ItIsIgnored()
     {
         var claimId = Guid.NewGuid();
         var newer = Event(claimId, ClaimEventTypes.ReserveChanged, 3, "UNDER_ASSESSMENT", "THB",
@@ -143,7 +143,7 @@ public sealed class ExposureAndOutboxTests(ApiFixture fixture)
     }
 
     [Fact]
-    public async Task ExposureProcessor_Tracks_Partial_And_Final_Payments_Until_Exposure_Is_Cleared()
+    public async Task Given_ProjectedClaim_When_PartialAndFinalPaymentsArrive_Then_ExposureTracksUntilCleared()
     {
         var claimId = Guid.NewGuid();
         var approved = Event(claimId, ClaimEventTypes.ClaimApproved, 3, "APPROVED", "MYR",
@@ -172,7 +172,7 @@ public sealed class ExposureAndOutboxTests(ApiFixture fixture)
     }
 
     [Fact]
-    public async Task OutboxPublisher_Publishes_Pending_Event_And_Marks_It_Published_After_Acknowledgement()
+    public async Task Given_PendingOutboxEvent_When_PublisherSucceeds_Then_EventIsMarkedPublishedAfterAcknowledgement()
     {
         var claimId = Guid.NewGuid();
         var outboxId = await AddPendingOutboxEventAsync(claimId, "Publish success test");
@@ -192,7 +192,7 @@ public sealed class ExposureAndOutboxTests(ApiFixture fixture)
     }
 
     [Fact]
-    public async Task OutboxPublisher_Retries_Failed_Publish_And_Succeeds_On_Later_Attempt()
+    public async Task Given_OutboxEvent_When_FirstPublishFails_Then_PublisherRetriesAndSucceedsLater()
     {
         var claimId = Guid.NewGuid();
         var outboxId = await AddPendingOutboxEventAsync(claimId, "Publish retry test");

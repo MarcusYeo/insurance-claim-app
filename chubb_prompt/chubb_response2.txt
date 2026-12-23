@@ -1,0 +1,30 @@
+32m 50s
+101/101 tests passed; the Angular production build was successful. I will now draft the Sprint 7 business testing report and update the project records.
+All 7 stages of the Sprint 7 business testing have been completed, and final acceptance has been granted. **Final Verification Results**
+- **xUnit v3 Tests:** 101/101 passed, 0 failed, 0 skipped (47 existing tests + 54 new regression tests)
+- **Angular Production Build:** Successful; output generated at `frontend/dist/frontend` with no warnings or errors
+- **Cross-Browser UI Inspection (`verify-ui.mjs`):** 0 console/page errors; Officer navigation limited to "Dashboard," "Incoming queue," and "My assigned claims" (`OFFICER_HAS_EXPOSURE_LINK=false`)
+- **Browser End-to-End (E2E) Tests (`e2e-ui.mjs`):** Passed; full workflow for claim `CLM-2026-ED794F2F` completed: submission → attachment upload → Officer assignment/assessment/approval → settlement/payment → Manager exposure and history review → Customer final status "Settled" (payment reference, attachments, and approved amount are all visible)
+- **Live Kafka Pipeline Verified:**
+- All 4 Outbox events (v1–v4, sequences 16–19) successfully published
+- `exposures` projection updated to version 4, status `SETTLED`; reserve 6,500.00, paid 6,500.00, outstanding 0.00 (amounts in MYR consistent)
+- `exposure_history` contains 4 complete records; 19 total entries in `processed_events`
+
+**Defects Identified and Resolved (6 total)**
+1. Potential data loss during concurrent modifications to the same claim — Implemented optimistic locking using PostgreSQL `xmin`; returns a 409 "problem details" response upon conflict
+2. Non-deterministic ordering of `PaymentMade` / `ClaimSettled` events during final payment — Refactored to ensure sequential saving within an explicit transaction
+3. Potential 1-cent discrepancy in Manager exposure summaries caused by currency conversion occurring before subtraction — Updated to perform direct conversion of `OutstandingExposure`
+4. Potential for duplicate or missed records during paginated retrieval under concurrent inserts — implemented stable sorting across all lists using `ClaimNumber`.
+5. Amounts with more than two decimal places were previously subject to silent rounding — now explicitly rejected across all stages: submission, assessment, reserving, approval, and payment.
+6. Invalid Kafka events were subject to infinite retries — introduced `InvalidClaimEventException` to log and discard such events, while maintaining retry logic for transient failures.
+
+No existing validation or authorization rules have been weakened; the architecture remains unchanged, and no unrelated features have been added.
+
+**Deliverables**
+- Test Report: `docs/BUSINESS_TESTING_REPORT.md` (includes scenarios from each Sprint, bug fixes, test coverage, 8 rule ambiguities requiring business clarification, and residual risks with recommendations).
+- New Tests: `Sprint1LifecycleTests.cs` through `Sprint6ResilienceTests.cs`, plus `TestSupport.cs`.
+- `README.md` updated to reflect 101 passing tests, with a link to the full report.
+
+**Rule Ambiguities Requiring Business Clarification** (see Section 7 of the report): Validation of policy effective dates; handling of duplicate submissions (deduplication); automatic deduction of policy deductibles; filtering by queue `status`; default values ​​for approved amounts and manager override authority; whether managers are permitted to record payments; the sequence of dual events for final payments; and rules governing partial payments and manual case closure.
+
+**Key Residual Risks**: Single-node Kafka deployment; absence of a Dead Letter Queue (DLQ); lack of code coverage metrics; E2E scripts not integrated into the CI pipeline; missing load/long-term stability testing; lack of integration with actual payment and email systems; and no virus scanning for attachments. These items are slated for post-deployment hardening; there are currently no unresolved critical or high-severity defects within the scope of the testing performed.
