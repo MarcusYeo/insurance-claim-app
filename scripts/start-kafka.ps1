@@ -37,8 +37,8 @@ if (-not $listening) {
 
     Write-Host "Starting Kafka on port $Port ..."
     $env:KAFKA_HEAP_OPTS = '-Xmx1G -Xms1G'
-    Start-Process -FilePath 'cmd.exe' `
-        -ArgumentList '/c', "`"$startScript`" `"$config`"" `
+    Start-Process -FilePath $startScript `
+        -ArgumentList "`"$config`"" `
         -WorkingDirectory $KafkaHome `
         -WindowStyle Minimized
 

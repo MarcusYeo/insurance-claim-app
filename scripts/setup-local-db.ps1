@@ -35,7 +35,15 @@ if (-not (Test-Path (Join-Path $dataDir 'PG_VERSION'))) {
 $listening = Test-NetConnection -ComputerName 127.0.0.1 -Port $Port -InformationLevel Quiet -WarningAction SilentlyContinue
 if (-not $listening) {
     Write-Host "Starting PostgreSQL on port $Port ..."
-    & $pgCtl -D $dataDir -l $logFile -o "-p $Port" start | Out-Null
+    # Launch in a separate hidden console so the server is not tied to this
+    # shell (closing the terminal or pressing Ctrl+C must not stop Postgres),
+    # and avoid piping pg_ctl output (the server would keep the pipe open).
+    $pgCtlArgs = @('start', '-D', "`"$dataDir`"", '-l', "`"$logFile`"", '-o', "`"-p $Port`"", '-w')
+    $startProcess = Start-Process -FilePath $pgCtl -ArgumentList $pgCtlArgs -WindowStyle Hidden -PassThru
+    $startProcess.WaitForExit()
+    if ($startProcess.ExitCode -ne 0) {
+        throw "PostgreSQL failed to start (pg_ctl exit code $($startProcess.ExitCode)). See '$logFile' for details."
+    }
     for ($i = 0; $i -lt 20; $i++) {
         Start-Sleep -Milliseconds 500
         if (Test-NetConnection -ComputerName 127.0.0.1 -Port $Port -InformationLevel Quiet -WarningAction SilentlyContinue) { break }
